@@ -36,8 +36,9 @@ function cifrarStartup(string $value): string
 }
 
 try {
-    foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'accesoPuerta.php', 'login.php',
+    foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
         'util/Seguridad/enc.php', 'util/Seguridad/verificar.php', 'util/Seguridad/seguridad.php', 'util/Seguridad/modulos.php', 'util/Seguridad/intentos_login.php',
+        'util/Seguridad/sesion_persistente.php',
         'util/Cuentas/recuperar_comun.php',
         'util/Configuracion/DatosWeb.php', 'util/Soporte/contacto.php', 'util/BaseDatos/db.php',
         'ApiSystem/api_board.php', 'ApiSystem/api_microcontrolador.php',
@@ -75,6 +76,10 @@ try {
     }
     $startupInicial = $tmp . '/Startup/configuracionInicial.php';
     file_put_contents($startupInicial, str_replace(' FOR UPDATE', '', file_get_contents($startupInicial)));
+    $loginPrueba = $tmp . '/login.php';
+    file_put_contents($loginPrueba, str_replace(' FOR UPDATE', '', file_get_contents($loginPrueba)));
+    $nuevaPassword = $tmp . '/nueva_password.php';
+    file_put_contents($nuevaPassword, str_replace('NOW()', 'CURRENT_TIMESTAMP', file_get_contents($nuevaPassword)));
     $datosWeb = preg_replace('/^\$urlBase\s*=\s*[^;]+;/m',
         "\$urlBase = 'https://puertas.example.test/instalacion/';",
         file_get_contents($tmp . '/util/Configuracion/DatosWeb.php'), 1);
@@ -146,6 +151,7 @@ function getOpenDoorsPDO(): PDO {
     file_put_contents($tmp . '/router.php', '<?php
 putenv("OPENDOORS_ENC_KEY=clave-exclusiva-startup-test");
 if (($_SERVER["HTTP_X_STARTUP_TEST_MODE"] ?? "") === "sin-clave") putenv("OPENDOORS_ENC_KEY");
+if (($_SERVER["HTTP_X_STARTUP_TEST_MODE"] ?? "") === "https") $_SERVER["HTTPS"] = "on";
 return require __DIR__ . "/routerRutas.php";
 ');
     file_put_contents($tmp . '/sesion.php', '<?php
@@ -157,6 +163,17 @@ echo json_encode($_SESSION);
     file_put_contents($tmp . '/protegida.php', '<?php
 require __DIR__ . "/util/Seguridad/verificar.php";
 requerirSesion();
+');
+    file_put_contents($tmp . '/preparar_recuperacion.php', '<?php
+require __DIR__ . "/util/Seguridad/verificar.php";
+iniciarSesionSegura();
+$_SESSION["rec_cuenta"] = (int) $_GET["cuenta"];
+$_SESSION["rec_correo"] = "anfitrion@example.test";
+');
+    file_put_contents($tmp . '/simular_inactividad.php', '<?php
+require __DIR__ . "/util/Seguridad/verificar.php";
+iniciarSesionSegura();
+$_SESSION["ultima_actividad"] = time() - 1801;
 ');
     file_put_contents($tmp . '/recuperacion.php', '<?php
 require __DIR__ . "/util/Cuentas/recuperar_comun.php";
@@ -181,6 +198,9 @@ recFin();
     $pdo->exec('UPDATE empresas SET habilitado = 0 WHERE idEmpresa = 6');
     $pdo->exec('CREATE TABLE cuentas (idCuenta INTEGER PRIMARY KEY AUTOINCREMENT, nombreCuenta TEXT,
         correoCuenta TEXT, pwd TEXT, habilitado INTEGER DEFAULT 1)');
+    $pdo->exec('CREATE TABLE sesiones_persistentes (selector TEXT PRIMARY KEY, validadorHash TEXT NOT NULL,
+        anteriorHash TEXT, anteriorHasta INTEGER, idCuenta INTEGER NOT NULL, vence INTEGER NOT NULL, csrf TEXT NOT NULL)');
+    $pdo->exec('CREATE TABLE recuperacion_password (idCuenta INTEGER PRIMARY KEY, verificado INTEGER, expira TEXT)');
     $pdo->exec('CREATE TABLE cargos (idCargo INTEGER PRIMARY KEY)');
     $pdo->exec('INSERT INTO cargos VALUES (1)');
     $pdo->exec('CREATE TABLE intentos_login (usuario TEXT PRIMARY KEY, intentos INTEGER NOT NULL DEFAULT 0, bloqueadoHasta TEXT)');
@@ -267,7 +287,7 @@ recFin();
         }
         comprobarStartup(!preg_match('/(Warning:|Fatal error:|SQLSTATE|Undefined array key)/', $body),
             'Error PHP/SQL en la respuesta.');
-        return ['status' => $status, 'location' => $location, 'body' => $body];
+        return ['status' => $status, 'location' => $location, 'body' => $body, 'headers' => $http_response_header];
     };
     $csrf = function (array $response): string {
         if (!preg_match('/name="csrf" value="([^"]+)"/', $response['body'], $m)) {
@@ -1960,6 +1980,143 @@ PHP);
     $postExistente['pwd'] = 'corta';
     comprobarStartup($request($getAnterior, post: $postExistente)['location'] === '../login',
         'Una contraseña anterior válida debe aceptarse aunque sea más corta que el mínimo actual.');
+
+    $credenciales = ['usuario' => 'anfitrion@example.test', 'password' => 'ClaveSegura123!'];
+    $cookies = [];
+    $formulario = $request([], 'login');
+    comprobarStartup(str_contains($formulario['body'], 'Mantener la sesión iniciada')
+        && !preg_match('/name="recordar"[^>]*checked/', $formulario['body']),
+        'La opcion de recordar debe mostrarse desmarcada.');
+    $normal = $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario)]);
+    comprobarStartup($normal['status'] === 302 && !isset($cookies['sim_recordar'])
+        && (int) $pdo->query('SELECT COUNT(*) FROM sesiones_persistentes')->fetchColumn() === 0,
+        'El inicio normal no debe crear una credencial persistente.');
+    $request([], 'simular_inactividad.php');
+    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'La sesion normal debe vencer tras 30 minutos de inactividad.');
+    unset($cookies['PHPSESSID']);
+    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'La sesion normal no debe sobrevivir al cierre del navegador.');
+
+    $cookies = [];
+    $formulario = $request([], 'login', 'https');
+    $recordada = $request([], 'login', 'https', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $cookieOriginal = $cookies['sim_recordar'] ?? '';
+    $registro = $pdo->query('SELECT * FROM sesiones_persistentes')->fetch(PDO::FETCH_ASSOC);
+    $fechaEsperada = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->modify('first day of +3 months');
+    $fechaEsperada = $fechaEsperada->setDate((int) $fechaEsperada->format('Y'), (int) $fechaEsperada->format('m'),
+        min((int) gmdate('d'), (int) $fechaEsperada->format('t')))->getTimestamp();
+    $cabeceras = implode("\n", $recordada['headers']);
+    comprobarStartup($recordada['status'] === 302 && $cookieOriginal !== ''
+        && preg_match('/Set-Cookie: sim_recordar=.*; secure; HttpOnly; SameSite=Lax/i', $cabeceras)
+        && abs((int) $registro['vence'] - $fechaEsperada) <= 5
+        && !str_contains($cookieOriginal, $registro['validadorHash']),
+        'La credencial debe expirar a los tres meses y guardar solo el hash.');
+    unset($cookies['PHPSESSID']);
+    comprobarStartup($request([], 'protegida.php')['status'] === 200
+        && $cookies['sim_recordar'] !== $cookieOriginal,
+        'Debe restaurar la sesion y rotar la credencial tras cerrar el navegador.');
+    $cookieRotada = $cookies['sim_recordar'];
+    $request([], 'simular_inactividad.php');
+    comprobarStartup($request([], 'protegida.php')['status'] === 200,
+        'La credencial recordada debe restaurar la sesion tras la inactividad.');
+    $cookieRotada = $cookies['sim_recordar'];
+    $cookieOriginal = $cookieRotada;
+    unset($cookies['PHPSESSID']);
+    $request([], 'protegida.php');
+    $cookieRotada = $cookies['sim_recordar'];
+    $cookies = ['sim_recordar' => $cookieOriginal];
+    comprobarStartup($request([], 'protegida.php')['status'] === 200 && $cookies['sim_recordar'] === $cookieOriginal,
+        'Una solicitud paralela con el validador anterior debe restaurarse sin sobrescribir la cookie rotada.');
+    $cookies = ['sim_recordar' => $cookieRotada];
+    $cookieManipulada = substr($cookieRotada, 0, -1) . (substr($cookieRotada, -1) === 'a' ? 'b' : 'a');
+    $cookies['sim_recordar'] = $cookieManipulada;
+    comprobarStartup($request([], 'protegida.php')['status'] === 302,
+        'Una credencial manipulada no debe restaurar la sesion.');
+    $cookies = ['sim_recordar' => $cookieRotada];
+    comprobarStartup($request([], 'protegida.php')['status'] === 200, 'La manipulacion no debe revocar la credencial autentica.');
+    $sesionRecordada = json_decode($request([], 'sesion.php')['body'], true);
+    $cookieParaLogout = $cookies['sim_recordar'];
+    unset($cookies['PHPSESSID']);
+    comprobarStartup($request([], 'logout', post: ['csrf' => $sesionRecordada['csrf']])['status'] === 302
+        && (int) $pdo->query('SELECT COUNT(*) FROM sesiones_persistentes')->fetchColumn() === 0,
+        'Cerrar sesion debe revocar la credencial incluso si se perdio la sesion PHP.');
+    $cookies = ['sim_recordar' => $cookieParaLogout];
+    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'Una credencial cerrada no debe restaurar la sesion.');
+
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $pdo->exec('UPDATE sesiones_persistentes SET vence = ' . (time() - 1));
+    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'Una sesion recordada vencida debe finalizar incluso si sigue activa.');
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $pdo->exec("UPDATE cuentas SET habilitado = 0 WHERE idCuenta = $idCuentaExistente");
+    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'Una cuenta deshabilitada no debe conservar la sesion.');
+    $pdo->exec("UPDATE cuentas SET habilitado = 1 WHERE idCuenta = $idCuentaExistente");
+
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $empresasAntes = $pdo->query("SELECT idEmpresa, habilitado FROM empresas WHERE idEmpresa IN
+        (SELECT idEmpresa FROM empresas_cuentas WHERE idCuenta = $idCuentaExistente)")->fetchAll(PDO::FETCH_ASSOC);
+    $pdo->exec("UPDATE empresas SET habilitado = 0 WHERE idEmpresa IN
+        (SELECT idEmpresa FROM empresas_cuentas WHERE idCuenta = $idCuentaExistente)");
+    comprobarStartup($request([], 'protegida.php')['status'] === 302,
+        'Sin empresas habilitadas no debe conservarse la sesion recordada.');
+    $restaurarEmpresa = $pdo->prepare('UPDATE empresas SET habilitado = ? WHERE idEmpresa = ?');
+    foreach ($empresasAntes as $empresaAnterior) {
+        $restaurarEmpresa->execute([$empresaAnterior['habilitado'], $empresaAnterior['idEmpresa']]);
+    }
+    unset($restaurarEmpresa);
+
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $dispositivoA = $cookies;
+    $pdo->exec('ALTER TABLE sesiones_persistentes RENAME TO sesiones_no_disponibles');
+    comprobarStartup($request([], 'protegida.php')['status'] === 503,
+        'Si falla la base de credenciales, no debe aceptarse ni descartarse silenciosamente la sesion.');
+    $pdo->exec('ALTER TABLE sesiones_no_disponibles RENAME TO sesiones_persistentes');
+    comprobarStartup($request([], 'protegida.php')['status'] === 200,
+        'La sesion debe conservarse cuando vuelve a estar disponible la base de credenciales.');
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $dispositivoB = $cookies;
+    $sesionB = json_decode($request([], 'sesion.php')['body'], true);
+    $request([], 'logout', post: ['csrf' => $sesionB['csrf']]);
+    $cookies = $dispositivoA;
+    comprobarStartup($request([], 'protegida.php')['status'] === 200,
+        'Cerrar sesion en un navegador no debe cerrar los demas.');
+
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $dispositivoB = $cookies;
+    $pdo->exec("INSERT INTO recuperacion_password VALUES ($idCuentaExistente, 1, '2099-12-31 00:00:00')");
+    $cookies = [];
+    $request(['cuenta' => $idCuentaExistente], 'preparar_recuperacion.php');
+    $formulario = $request([], 'nueva_password');
+    $datosCambio = [
+        'csrf' => $csrf($formulario), 'password' => 'OtraClaveSegura123!', 'password2' => 'OtraClaveSegura123!',
+    ];
+    $pdo->exec('ALTER TABLE sesiones_persistentes RENAME TO sesiones_no_disponibles');
+    $falloCambio = $request([], 'nueva_password', post: $datosCambio);
+    comprobarStartup(str_contains($falloCambio['body'], 'No se pudo cambiar la contraseña')
+        && password_verify('ClaveSegura123!', $pdo->query("SELECT pwd FROM cuentas WHERE idCuenta = $idCuentaExistente")->fetchColumn())
+        && (int) $pdo->query('SELECT COUNT(*) FROM recuperacion_password')->fetchColumn() === 1,
+        'Si falla la revocacion debe revertirse el cambio de contrasena y conservarse el codigo.');
+    $pdo->exec('ALTER TABLE sesiones_no_disponibles RENAME TO sesiones_persistentes');
+    $cambio = $request([], 'nueva_password', post: $datosCambio);
+    comprobarStartup($cambio['status'] === 302 && $cambio['location'] === 'login?cambiada=1'
+        && (int) $pdo->query("SELECT COUNT(*) FROM sesiones_persistentes WHERE idCuenta = $idCuentaExistente")->fetchColumn() === 0,
+        'Cambiar la contrasena debe revocar todas las credenciales de la cuenta.');
+    foreach ([$dispositivoA, $dispositivoB] as $dispositivo) {
+        $cookies = $dispositivo;
+        comprobarStartup($request([], 'protegida.php')['status'] === 302,
+            'El cambio de contrasena debe invalidar tambien las sesiones recordadas activas.');
+    }
+
     $pdo->exec('DROP TABLE intentos_login');
     $getSinControl = ['id' => cifrarStartup('11')];
     $postExistente['csrf'] = $csrf($request($getSinControl));

@@ -1,0 +1,16 @@
+SESIONES PERSISTENTES
+
+Antes de desplegar esta version, respaldar la base de empresas y ejecutar una
+sola vez sesiones_persistentes.sql en esa base. La tabla es necesaria tanto
+para recordar sesiones como para revocarlas al cambiar una contrasena.
+
+La opcion dura tres meses calendario desde el inicio de sesion; cuando el dia
+no existe en el mes de vencimiento se usa el ultimo dia de ese mes. No se
+renueva el plazo por actividad. Se necesita HTTPS para proteger la cookie
+durante la transmision. El cierre de sesion revoca el navegador actual; la
+recuperacion de contrasena revoca todos los navegadores recordados.
+
+Al deshabilitar una cuenta o todas sus empresas, se rechazan sus sesiones
+recordadas al siguiente uso. Si la deshabilitacion se hace fuera de la
+aplicacion, eliminar tambien sus filas de sesiones_persistentes al mismo
+tiempo para impedir que vuelvan a funcionar si luego se rehabilita la cuenta.

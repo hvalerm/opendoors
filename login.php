@@ -64,7 +64,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($limitarIntentos) {
                     limpiarIntentos($pdo, $clave);
                 }
-                session_regenerate_id(true);
+                if (!session_regenerate_id(true)) {
+                    throw new RuntimeException('No se pudo renovar la sesión.');
+                }
+                if (isset($_POST['recordar'])) {
+                    $pdo->beginTransaction();
+                    $verificarCuenta = $pdo->prepare('SELECT pwd FROM cuentas WHERE idCuenta = ? AND habilitado = 1 FOR UPDATE');
+                    $verificarCuenta->execute([$row['id']]);
+                    $passwordActual = $verificarCuenta->fetchColumn();
+                    if ($passwordActual === false || !password_verify($password, $passwordActual)) {
+                        throw new DomainException('La cuenta o contraseña ha cambiado. Inicia sesión nuevamente.');
+                    }
+                    $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $row['id']),
+                        fn(array $empresa): bool => (bool) $empresa['empresa_habilitada'] && (bool) $empresa['cuenta_habilitada']));
+                    if (!$empresas) {
+                        throw new DomainException('La cuenta o sus empresas están deshabilitadas. Contacta al administrador.');
+                    }
+                    $selectorPersistente = crearSesionPersistente($pdo, (int) $row['id']);
+                    $pdo->commit();
+                    $_SESSION['sesion_persistente'] = $selectorPersistente;
+                    $row['id_empresa'] = $empresas[0]['id_empresa'];
+                }
                 $_SESSION['usuario_id'] = $row['id'];
                 $_SESSION['empresa_id'] = $row['id_empresa'];
                 $_SESSION['nombre'] = $row['nombre'];
@@ -85,8 +105,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             }
         } catch (DomainException $e) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             $error = $e->getMessage();
-        } catch (PDOException $e) {
+        } catch (PDOException | RuntimeException $e) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('Error al iniciar sesión: ' . $e->getMessage());
             $error = 'No se pudo consultar la cuenta. Inténtalo más tarde.';
         }
@@ -131,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .sub { text-align: center; color: #6b7a86; font-size: .9rem; margin: 6px 0 26px; }
         label { display: block; font-size: .85rem; font-weight: 600; color: #34444f; margin-bottom: 6px; }
         .field { margin-bottom: 18px; position: relative; }
+        .recordar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-weight: 400; }
         input[type=text], input[type=password] {
             width: 100%;
             padding: 12px 14px;
@@ -200,6 +227,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="password" id="password" name="password" required autocomplete="current-password">
                 <button type="button" class="toggle" onclick="var p=document.getElementById('password');var h=p.type==='password';p.type=h?'text':'password';this.textContent=h?'Ocultar':'Mostrar';">Mostrar</button>
             </div>
+            <label class="recordar">
+                <input type="checkbox" name="recordar" value="1" <?= isset($_POST['recordar']) ? 'checked' : '' ?>>
+                Mantener la sesión iniciada durante 3 meses
+            </label>
             <button type="submit" class="submit">Ingresar</button>
         </form>
         <!-- <p style="text-align:center;margin-top:16px;font-size:.88rem;"><a href="recuperar_password" onclick="this.href='recuperar_password?correo='+encodeURIComponent(document.getElementById('usuario').value);" style="color:#2c6f94;text-decoration:none;">¿Olvidaste tu contraseña?</a></p> -->

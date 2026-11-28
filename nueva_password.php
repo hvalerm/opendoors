@@ -49,6 +49,7 @@ try {
             }
             $pdo->prepare('UPDATE cuentas SET pwd = ? WHERE idCuenta = ?')
                 ->execute([password_hash($p1, PASSWORD_ARGON2ID), $idCuenta]);
+            $pdo->prepare('DELETE FROM sesiones_persistentes WHERE idCuenta = ?')->execute([$idCuenta]);
             $pdo->commit();
 
             // También se libera un posible bloqueo por intentos de login

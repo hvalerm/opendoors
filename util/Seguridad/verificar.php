@@ -6,6 +6,7 @@ const SESION_INACTIVIDAD_MAX = 1800; // 30 minutos
 require_once __DIR__ . '/../Configuracion/DatosWeb.php';
 define('URL_LOGIN', $urlLogin);
 require_once __DIR__ . '/seguridad.php';
+require_once __DIR__ . '/sesion_persistente.php';
 
 function empresasCuenta(PDO $pdo, int $idCuenta): array
 {
@@ -67,14 +68,34 @@ function haySesionActiva(bool $registrarActividad = true): bool
 {
     iniciarSesionSegura();
 
-    if (empty($_SESSION['usuario_id'])) {
-        return false;
-    }
-
     $ahora = time();
-    if (isset($_SESSION['ultima_actividad']) && ($ahora - $_SESSION['ultima_actividad']) > SESION_INACTIVIDAD_MAX) {
-        cerrarSesion();
-        return false;
+    if (!empty($_SESSION['usuario_id']) && isset($_SESSION['ultima_actividad'])
+        && ($ahora - $_SESSION['ultima_actividad']) > SESION_INACTIVIDAD_MAX) {
+        if (empty($_SESSION['sesion_persistente'])) {
+            cerrarSesion();
+            return false;
+        }
+        $_SESSION = [];
+        if (!session_regenerate_id(true)) {
+            error_log('No se pudo renovar la sesión inactiva.');
+            http_response_code(503);
+            exit('No se pudo validar la sesión. Inténtalo más tarde.');
+        }
+    }
+    if (empty($_SESSION['usuario_id'])) {
+        if (empty($_COOKIE[COOKIE_SESION_PERSISTENTE])) {
+            return false;
+        }
+        try {
+            require_once __DIR__ . '/../BaseDatos/db.php';
+            if (!restaurarSesionPersistente(getPDO())) {
+                return false;
+            }
+        } catch (PDOException | RuntimeException $e) {
+            error_log('No se pudo restaurar la sesión persistente: ' . $e->getMessage());
+            http_response_code(503);
+            exit('No se pudo validar la sesión. Inténtalo más tarde.');
+        }
     }
     if ($registrarActividad) {
         $_SESSION['ultima_actividad'] = $ahora;
@@ -85,13 +106,33 @@ function haySesionActiva(bool $registrarActividad = true): bool
     if (!isset($_SESSION['huella'])) {
         $_SESSION['huella'] = $huella;
     } elseif (!hash_equals($_SESSION['huella'], $huella)) {
+        if (!empty($_SESSION['sesion_persistente'])) {
+            try {
+                require_once __DIR__ . '/../BaseDatos/db.php';
+                revocarSesionPersistente(getPDO());
+            } catch (PDOException | RuntimeException $e) {
+                error_log('No se pudo revocar la sesión persistente: ' . $e->getMessage());
+                http_response_code(503);
+                exit('No se pudo validar la sesión. Inténtalo más tarde.');
+            }
+        }
         cerrarSesion();
         return false;
     }
 
-    require_once __DIR__ . '/../BaseDatos/db.php';
     try {
-        $empresas = array_values(array_filter(empresasCuenta(getPDO(), (int) $_SESSION['usuario_id']),
+        require_once __DIR__ . '/../BaseDatos/db.php';
+        $pdo = getPDO();
+        if (!empty($_SESSION['sesion_persistente'])) {
+            $stmt = $pdo->prepare('SELECT 1 FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence > ?');
+            $stmt->execute([$_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora]);
+            if (!$stmt->fetchColumn()) {
+                cookieSesionPersistente('', time() - 3600);
+                cerrarSesion();
+                return false;
+            }
+        }
+        $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $_SESSION['usuario_id']),
             fn(array $vinculo): bool => (bool) $vinculo['cuenta_habilitada'] && (bool) $vinculo['empresa_habilitada']));
         if (!$empresas) {
             throw new DomainException('La cuenta no tiene una empresa vinculada y habilitada.');
@@ -105,9 +146,18 @@ function haySesionActiva(bool $registrarActividad = true): bool
         }
     } catch (DomainException $e) {
         error_log('Sesión invalidada: ' . $e->getMessage());
+        if (!empty($_SESSION['sesion_persistente'])) {
+            try {
+                revocarSesionPersistente($pdo);
+            } catch (PDOException | RuntimeException $error) {
+                error_log('No se pudo revocar la sesión persistente: ' . $error->getMessage());
+                http_response_code(503);
+                exit('No se pudo validar la sesión. Inténtalo más tarde.');
+            }
+        }
         cerrarSesion();
         return false;
-    } catch (PDOException $e) {
+    } catch (PDOException | RuntimeException $e) {
         error_log('No se pudo validar la empresa de la sesión: ' . $e->getMessage());
         http_response_code(503);
         exit('No se pudo validar la sesión. Inténtalo más tarde.');
