@@ -1733,9 +1733,16 @@ PHP);
         && $request([], 'protegida.php')['status'] === 200,
         'La licencia de la empresa no debe impedir el ingreso.');
     $cookies = [];
+    $formLogin = $request([], 'login');
+    comprobarStartup($formLogin['status'] === 200
+        && str_contains($formLogin['body'], '<title>Iniciar sesión | SIM</title>')
+        && str_contains($formLogin['body'], '<h1>Bienvenido a SIM</h1>')
+        && str_contains($formLogin['body'], '<footer>&copy; ' . date('Y') . ' SIM</footer>')
+        && !str_contains($formLogin['body'], 'Puertas &amp; &lt;Prueba&gt;'),
+        'La página de inicio de sesión debe mostrar SIM en el título, bienvenida y pie.');
     $loginVencida = $request([], 'login', post: [
         'usuario' => 'empresa5@example.test', 'password' => 'ClaveSegura123!',
-        'csrf' => $csrf($request([], 'login')),
+        'csrf' => $csrf($formLogin),
     ]);
     comprobarStartup($loginVencida['location'] === 'ModoAnfitrion/vistaAnfitrion'
         && $request([], 'protegida.php')['status'] === 200,

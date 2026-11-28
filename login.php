@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Iniciar sesión | <?= htmlspecialchars($nombreWeb, ENT_QUOTES, 'UTF-8') ?></title>
+    <title>Iniciar sesión | SIM</title>
     <link rel="icon" type="image/png" href="img/OpenDoors.png">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             background: linear-gradient(135deg, #2c5364, #3a8fb7);
             display: flex; align-items: center; justify-content: center;
         }
-        .logo svg { width: 34px; height: 34px; fill: #fff; }
+        .logo svg { width: 34px; height: 34px; fill: none; stroke: #fff; stroke-width: 1.8; }
         h1 { text-align: center; font-size: 1.4rem; color: #1b2a35; }
         .sub { text-align: center; color: #6b7a86; font-size: .9rem; margin: 6px 0 26px; }
         label { display: block; font-size: .85rem; font-weight: 600; color: #34444f; margin-bottom: 6px; }
@@ -171,9 +171,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <main class="card">
         <div class="logo" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12h-6v-7H9v7H3z"/></svg>
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 6h6M9 18h6M6 9v6M18 9v6"/>
+                <rect x="3" y="3" width="6" height="6" rx="1"/>
+                <rect x="15" y="3" width="6" height="6" rx="1"/>
+                <rect x="3" y="15" width="6" height="6" rx="1"/>
+                <rect x="15" y="15" width="6" height="6" rx="1"/>
+            </svg>
         </div>
-        <h1><?= htmlspecialchars($nombreWeb, ENT_QUOTES, 'UTF-8') ?></h1>
+        <h1>Bienvenido a SIM</h1>
         <p class="sub">Inicia sesión para continuar</p>
 
         <?php if (isset($_GET['cambiada'])): ?>
@@ -198,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
         <!-- <p style="text-align:center;margin-top:16px;font-size:.88rem;"><a href="recuperar_password" onclick="this.href='recuperar_password?correo='+encodeURIComponent(document.getElementById('usuario').value);" style="color:#2c6f94;text-decoration:none;">¿Olvidaste tu contraseña?</a></p> -->
          
-        <footer>&copy; <?= date('Y') ?> <?= htmlspecialchars($nombreWeb, ENT_QUOTES, 'UTF-8') ?></footer>
+        <footer>&copy; <?= date('Y') ?> SIM</footer>
     </main>
 </body>
 </html>
