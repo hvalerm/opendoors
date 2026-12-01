@@ -232,7 +232,7 @@ if (!isset($validas[$actual])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Modo Anfitrión | Administrar Alojamiento</title>
+    <title>Orquestista | Administrar Alojamiento</title>
     <link rel="icon" type="image/png" href="../img/OpenDoors.png">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -326,7 +326,7 @@ if (!isset($validas[$actual])) {
     <aside class="sidebar" id="sidebar">
         <div class="brand">
             <div class="logo"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12h-6v-7H9v7H3z"/></svg></div>
-            <span><a href="vistaAnfitrion" class="brand-link">Modo Anfitrión</a></span>
+            <span><a href="Orquestista" class="brand-link">Orquestista</a></span>
             <button type="button" class="cerrar-menu" id="btnCerrarMenu" aria-label="Cerrar menú">&times;</button>
         </div>
         <nav>

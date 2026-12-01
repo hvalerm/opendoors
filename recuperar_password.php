@@ -6,7 +6,7 @@ require_once __DIR__ . '/util/Cuentas/recuperar_comun.php';
 
 iniciarSesionSegura();
 if (haySesionActiva()) {
-    recRedirigir('ModoAnfitrion/vistaAnfitrion');
+    recRedirigir('ModoOrquestista/Orquestista');
 }
 
 $error = isset($_GET['vencido']) ? 'El código venció o ya no es válido. Solicita uno nuevo.' : '';

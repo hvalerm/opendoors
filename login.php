@@ -6,7 +6,7 @@ require_once __DIR__ . '/util/Seguridad/intentos_login.php';
 iniciarSesionSegura();
 
 if (haySesionActiva()) {
-    header('Location: ModoAnfitrion/vistaAnfitrion');
+    header('Location: ModoOrquestista/Orquestista');
     exit;
 }
 
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['nombre'] = $row['nombre'];
                 $_SESSION['ultima_actividad'] = time();
                 $_SESSION['huella'] = hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? '');
-                header('Location: ModoAnfitrion/vistaAnfitrion');
+                header('Location: ModoOrquestista/Orquestista');
                 exit;
             } else {
                 $error = 'Usuario o contraseña incorrectos.';

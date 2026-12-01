@@ -447,7 +447,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['nombre'] = $nombreSesion;
                 $_SESSION['ultima_actividad'] = time();
                 $_SESSION['huella'] = hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? '');
-                header('Location: ../ModoAnfitrion/vistaAnfitrion', true, 303);
+                header('Location: ../ModoOrquestista/Orquestista', true, 303);
             } else {
                 header('Location: ../login', true, 303);
             }

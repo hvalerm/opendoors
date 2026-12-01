@@ -5,7 +5,7 @@ require_once __DIR__ . '/util/Cuentas/recuperar_comun.php';
 
 iniciarSesionSegura();
 if (haySesionActiva()) {
-    recRedirigir('ModoAnfitrion/vistaAnfitrion');
+    recRedirigir('ModoOrquestista/Orquestista');
 }
 $correo = (string) ($_SESSION['rec_correo'] ?? '');
 if ($correo === '') {

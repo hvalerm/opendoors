@@ -1,12 +1,15 @@
 ESTRUCTURA DE MODULOS
 
+El panel reside en ModoOrquestista\Orquestista.php; las rutas
+del panel y de sus paginas usan el prefijo ModoOrquestista.
+
 Cada modulo reside en Modulos\<nombre exacto de modulos.nombreModulo>.
 La coincidencia distingue mayusculas y minusculas incluso en Windows.
 Cada carpeta contiene menuLateral.php, Nucleo y Configuracion.
 Cada modulo tiene Nucleo\util\db.php para configurar su propia base de
 datos. GESTALO tiene la conexion preparada, sin paginas funcionales aun.
 
-El inicio de sesion no depende de la licencia de la empresa. vistaAnfitrion
+El inicio de sesion no depende de la licencia de la empresa. Orquestista
 muestra los modulos habilitados de las empresas habilitadas vinculadas a la
 cuenta. Para cuentas multempresa, cada modulo agrupa sus opciones por empresa;
 si la licencia del modulo ha vencido, el grupo muestra el aviso de vencimiento
@@ -20,7 +23,7 @@ La funcion devuelve un arreglo con:
 - principal: [titulo, icono SVG (path), hijos, pagina opcional, clave opcional]
 - configuracion: [titulo, hijos, pagina opcional, clave, icono SVG (path)]
 - prioridad opcional: numero menor aparece antes; el valor por defecto es 1.
-- script opcional: URL del JavaScript del modulo, relativa a vistaAnfitrion.
+- script opcional: URL del JavaScript del modulo, relativa a Orquestista.
 - guia opcional: ruta absoluta a un fragmento PHP para la pagina de inicio.
 
 Cada hijo es [titulo, hijos, pagina, clave, icono SVG, mensaje de lista

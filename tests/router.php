@@ -5,15 +5,15 @@ if (is_string($ruta) && preg_match('~^/(?:vendor(?:/|$)|composer\.(?:json|lock)$
     http_response_code(403);
     return true;
 }
-if (is_string($ruta) && preg_match('~^/(?:ModoAnfitrion/OpenDoors/util|Modulos/[^/]+/(?:(?:menuLateral|guia)\.php|Nucleo/util)|Modulos/README\.txt)(?:/|$)~iD', $ruta)) {
+if (is_string($ruta) && preg_match('~^/(?:ModoOrquestista/OpenDoors/util|Modulos/[^/]+/(?:(?:menuLateral|guia)\.php|Nucleo/util)|Modulos/README\.txt)(?:/|$)~iD', $ruta)) {
     http_response_code(403);
     return true;
 }
-if (is_string($ruta) && preg_match('~^/ModoAnfitrion/OpenDoors/(puertaAccionada|Dashboard/resumen|Locales/localSeleccionado|Microcontroladores/(?:verEstado|verActividad)|Accesos/(?:CrearAccesoLocal|SeleccionarLocalAcceso|busquedaAccesoRevocar|listarAccesos|localSeleccionado|revocarAcceso|vetanaDelAcceso))(?:\.php)?$~D', $ruta, $m)) {
+if (is_string($ruta) && preg_match('~^/ModoOrquestista/OpenDoors/(puertaAccionada|Dashboard/resumen|Locales/localSeleccionado|Microcontroladores/(?:verEstado|verActividad)|Accesos/(?:CrearAccesoLocal|SeleccionarLocalAcceso|busquedaAccesoRevocar|listarAccesos|localSeleccionado|revocarAcceso|vetanaDelAcceso))(?:\.php)?$~D', $ruta, $m)) {
     require $_SERVER['DOCUMENT_ROOT'] . '/Modulos/OpenDoors/Nucleo/' . $m[1] . '.php';
     return true;
 }
-if (is_string($ruta) && preg_match('~^/ModoAnfitrion/Configuracion/OpenDoors/((?:locales|configuracionLocal|RestaurarInformacion)\.php|locales\.css)$~D', $ruta, $m)) {
+if (is_string($ruta) && preg_match('~^/ModoOrquestista/Configuracion/OpenDoors/((?:locales|configuracionLocal|RestaurarInformacion)\.php|locales\.css)$~D', $ruta, $m)) {
     $archivo = $_SERVER['DOCUMENT_ROOT'] . '/Modulos/OpenDoors/Configuracion/' . $m[1];
     if (str_ends_with($archivo, '.css')) {
         header('Content-Type: text/css');

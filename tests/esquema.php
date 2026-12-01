@@ -258,50 +258,50 @@ try {
     limpiarIntentos($pdo, 'fallo@example.test');
     comprobar(segundosBloqueado($pdo, 'fallo@example.test') === 0, 'No limpia los intentos.');
     comprobar(str_contains($login(1, 'incorrecta')['body'], 'incorrectos'), 'No rechaza la clave incorrecta.');
-    comprobar($login(3)['location'] === 'ModoAnfitrion/vistaAnfitrion', 'No permite el ingreso multempresa.');
+    comprobar($login(3)['location'] === 'ModoOrquestista/Orquestista', 'No permite el ingreso multempresa.');
     comprobar(str_contains($login(4)['body'], 'no tiene una empresa'), 'No informa la falta de vinculo.');
     $r = $login(5);
     comprobar($r['status'] === 200 && str_contains($r['body'], 'incorrectos'), 'Permite la cuenta deshabilitada.');
     comprobar(str_contains($login(6)['body'], 'deshabilitada'), 'Permite la empresa deshabilitada.');
-    comprobar($login(7)['location'] === 'ModoAnfitrion/vistaAnfitrion', 'La licencia de empresa no debe bloquear el ingreso.');
-    comprobar($login(8)['location'] === 'ModoAnfitrion/vistaAnfitrion'
-        && str_contains($request('ModoAnfitrion/OpenDoors/Accesos/listarAccesos.php')['body'], 'LocalAlpha'),
+    comprobar($login(7)['location'] === 'ModoOrquestista/Orquestista', 'La licencia de empresa no debe bloquear el ingreso.');
+    comprobar($login(8)['location'] === 'ModoOrquestista/Orquestista'
+        && str_contains($request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['body'], 'LocalAlpha'),
         'Se confunde el ID de cuenta con el ID de empresa.');
-    comprobar($login(1)['location'] === 'ModoAnfitrion/vistaAnfitrion', 'Fallo en login con vinculo unico.');
+    comprobar($login(1)['location'] === 'ModoOrquestista/Orquestista', 'Fallo en login con vinculo unico.');
 
     $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY)
         WHERE idEmpresa = 1 AND idModulo = 1");
-    comprobar($request('ModoAnfitrion/OpenDoors/Dashboard/resumen.php')['status'] === 403
-        && $request('ModoAnfitrion/Configuracion/OpenDoors/locales.php')['status'] === 403
-        && !str_contains($request('ModoAnfitrion/vistaAnfitrion.php')['body'], 'LocalAlpha')
+    comprobar($request('ModoOrquestista/OpenDoors/Dashboard/resumen.php')['status'] === 403
+        && $request('ModoOrquestista/Configuracion/OpenDoors/locales.php')['status'] === 403
+        && !str_contains($request('ModoOrquestista/Orquestista.php')['body'], 'LocalAlpha')
         && (json_decode($request('accesoPuerta.php', ['accion' => 'validar', 'token' => 'TokenAlpha'])['body'], true)['valido'] ?? false),
         'La licencia vencida debe impedir el panel sin impedir el acceso público.');
     $pdo->exec('UPDATE empresas_modulos SET licenciaExpira = CURRENT_DATE WHERE idEmpresa = 1 AND idModulo = 1');
-    comprobar($request('ModoAnfitrion/OpenDoors/Dashboard/resumen.php')['status'] === 200,
+    comprobar($request('ModoOrquestista/OpenDoors/Dashboard/resumen.php')['status'] === 200,
         'La licencia debe seguir activa durante el día de su vencimiento.');
     $pdo->exec('UPDATE empresas_modulos SET licenciaExpira = DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY) WHERE idEmpresa = 1 AND idModulo = 1');
     $pdo->exec("UPDATE empresas SET nombreEmpresa = 'EmpresaActualizada', telefonoContacto = '+51912345678' WHERE idEmpresa = 1");
-    comprobar(str_contains($request('ModoAnfitrion/Configuracion/OpenDoors/locales.php')['body'], 'EmpresaActualizada')
-        && str_contains($request('ModoAnfitrion/OpenDoors/Accesos/listarAccesos.php')['body'], 'EmpresaActualizada'),
+    comprobar(str_contains($request('ModoOrquestista/Configuracion/OpenDoors/locales.php')['body'], 'EmpresaActualizada')
+        && str_contains($request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['body'], 'EmpresaActualizada'),
         'El módulo no consulta el nombre actualizado en la base autoritativa.');
 
     $pages = [
-        'ModoAnfitrion/vistaAnfitrion.php',
-        'ModoAnfitrion/OpenDoors/Dashboard/resumen.php',
-        'ModoAnfitrion/OpenDoors/Locales/localSeleccionado.php?id=1',
-        'ModoAnfitrion/OpenDoors/Accesos/SeleccionarLocalAcceso.php',
-        'ModoAnfitrion/OpenDoors/Accesos/localSeleccionado.php?id=1',
-        'ModoAnfitrion/OpenDoors/Accesos/CrearAccesoLocal.php?id=1',
-        'ModoAnfitrion/OpenDoors/Accesos/listarAccesos.php',
-        'ModoAnfitrion/OpenDoors/Accesos/busquedaAccesoRevocar.php',
-        'ModoAnfitrion/OpenDoors/Accesos/vetanaDelAcceso.php?id=1',
-        'ModoAnfitrion/OpenDoors/Accesos/revocarAcceso.php?id=1',
-        'ModoAnfitrion/OpenDoors/Microcontroladores/verEstado.php',
-        'ModoAnfitrion/OpenDoors/Microcontroladores/verActividad.php',
-        'ModoAnfitrion/OpenDoors/puertaAccionada.php?id=1',
-        'ModoAnfitrion/Configuracion/OpenDoors/locales.php',
-        'ModoAnfitrion/Configuracion/OpenDoors/configuracionLocal.php?id=1',
-        'ModoAnfitrion/Configuracion/OpenDoors/RestaurarInformacion.php',
+        'ModoOrquestista/Orquestista.php',
+        'ModoOrquestista/OpenDoors/Dashboard/resumen.php',
+        'ModoOrquestista/OpenDoors/Locales/localSeleccionado.php?id=1',
+        'ModoOrquestista/OpenDoors/Accesos/SeleccionarLocalAcceso.php',
+        'ModoOrquestista/OpenDoors/Accesos/localSeleccionado.php?id=1',
+        'ModoOrquestista/OpenDoors/Accesos/CrearAccesoLocal.php?id=1',
+        'ModoOrquestista/OpenDoors/Accesos/listarAccesos.php',
+        'ModoOrquestista/OpenDoors/Accesos/busquedaAccesoRevocar.php',
+        'ModoOrquestista/OpenDoors/Accesos/vetanaDelAcceso.php?id=1',
+        'ModoOrquestista/OpenDoors/Accesos/revocarAcceso.php?id=1',
+        'ModoOrquestista/OpenDoors/Microcontroladores/verEstado.php',
+        'ModoOrquestista/OpenDoors/Microcontroladores/verActividad.php',
+        'ModoOrquestista/OpenDoors/puertaAccionada.php?id=1',
+        'ModoOrquestista/Configuracion/OpenDoors/locales.php',
+        'ModoOrquestista/Configuracion/OpenDoors/configuracionLocal.php?id=1',
+        'ModoOrquestista/Configuracion/OpenDoors/RestaurarInformacion.php',
     ];
     foreach ($pages as $page) {
         $r = $request($page);
@@ -310,13 +310,13 @@ try {
     }
     foreach (['Locales/localSeleccionado.php?id=2', 'Accesos/CrearAccesoLocal.php?id=2',
         'Accesos/vetanaDelAcceso.php?id=2', 'Accesos/revocarAcceso.php?id=2', 'puertaAccionada.php?id=2'] as $page) {
-        comprobar(!str_contains($request('ModoAnfitrion/OpenDoors/' . $page)['body'], 'LocalBeta'), "Permite un ID ajeno: $page");
+        comprobar(!str_contains($request('ModoOrquestista/OpenDoors/' . $page)['body'], 'LocalBeta'), "Permite un ID ajeno: $page");
     }
-    $create = 'ModoAnfitrion/OpenDoors/Accesos/CrearAccesoLocal.php?id=1';
+    $create = 'ModoOrquestista/OpenDoors/Accesos/CrearAccesoLocal.php?id=1';
     $r = $request($create, ['csrf' => $csrf($request($create)),
         'activo_desde' => date('Y-m-d\TH:i', time() - 3600), 'activo_hasta' => date('Y-m-d\TH:i', time() + 86400)]);
     comprobar((int) $puertas->query('SELECT COUNT(*) FROM accesos WHERE idEmpresa=1')->fetchColumn() === 2, 'No crea el acceso.');
-    $edit = 'ModoAnfitrion/OpenDoors/Accesos/vetanaDelAcceso.php?id=1';
+    $edit = 'ModoOrquestista/OpenDoors/Accesos/vetanaDelAcceso.php?id=1';
     $token = $csrf($request($edit));
     $request($edit, ['csrf' => $token, 'accion' => 'actualizar', 'id_local' => '3',
         'activo_desde' => date('Y-m-d\TH:i', time() - 1800), 'activo_hasta' => date('Y-m-d\TH:i', time() + 7200), 'habilitado' => '1']);
@@ -328,7 +328,7 @@ try {
     comprobar(str_contains($r['body'], 'El local seleccionado no es válido.')
         && (int) $puertas->query('SELECT idLocal FROM accesos WHERE idAcceso=1')->fetchColumn() === 1,
         'Permite mover el acceso a otra empresa.');
-    $revoke = 'ModoAnfitrion/OpenDoors/Accesos/revocarAcceso.php?id=1';
+    $revoke = 'ModoOrquestista/OpenDoors/Accesos/revocarAcceso.php?id=1';
     $request($revoke, ['csrf' => $csrf($request($revoke))]);
     comprobar((int) $puertas->query('SELECT habilitado FROM accesos WHERE idAcceso=1')->fetchColumn() === 0, 'No revoca el acceso.');
     $r = $request('ApiSystem/ordenDeApertura_porLinkAcceso.php', ['token' => 'TokenAlpha']);
@@ -340,7 +340,7 @@ try {
     $r = $request('ApiSystem/ordenDeApertura_porLinkAcceso.php', ['token' => 'TokenAlpha', 'confirmar' => '1']);
     comprobar($r['status'] === 303, 'No emite la orden por enlace.');
     $confirmation = $r['location'];
-    comprobar(str_contains($request('ModoAnfitrion/OpenDoors/' . basename($confirmation))['body'], 'https://wa.me/51912345678'),
+    comprobar(str_contains($request('ModoOrquestista/OpenDoors/' . basename($confirmation))['body'], 'https://wa.me/51912345678'),
         'La confirmación no obtiene el teléfono de la empresa autoritativa.');
     comprobar((int) $puertas->query('SELECT ejecutado FROM accesos WHERE idAcceso=1')->fetchColumn() === 1, 'No consume el enlace.');
     comprobar((int) $puertas->query('SELECT cantidadAperturasExitosas FROM microcontroladores WHERE idMicrocontrolador=1')->fetchColumn() === 0,
@@ -358,21 +358,21 @@ try {
         'La confirmacion de apertura no guarda la hora en UTC.');
     $r = $request('ApiSystem/api_board.php?cifrado=' . $cipher);
     comprobar(json_decode($r['body'], true) === ['ok' => true, 'accionar' => 0], 'No limpia la orden de apertura.');
-    $r = $request('ModoAnfitrion/OpenDoors/' . basename($confirmation) . '&estado=1');
+    $r = $request('ModoOrquestista/OpenDoors/' . basename($confirmation) . '&estado=1');
     comprobar((json_decode($r['body'], true)['estado'] ?? '') === 'exitosa', 'No confirma la apertura del huesped.');
-    $local = 'ModoAnfitrion/OpenDoors/Locales/localSeleccionado.php?id=1';
+    $local = 'ModoOrquestista/OpenDoors/Locales/localSeleccionado.php?id=1';
     $token = $csrf($request($local));
     comprobar($request($local, ['csrf' => $token, 'accion' => 'abrir_puerta'])['status'] === 302, 'No abre desde el panel.');
     $request($local, ['csrf' => $token, 'accion' => 'anular_apertura']);
     comprobar((int) $puertas->query('SELECT accionar FROM locales WHERE idLocal=1')->fetchColumn() === 0, 'No anula la apertura.');
 
-    $configurar = 'ModoAnfitrion/Configuracion/OpenDoors/configuracionLocal.php?id=1';
+    $configurar = 'ModoOrquestista/Configuracion/OpenDoors/configuracionLocal.php?id=1';
     $r = $request($configurar, ['csrf' => $csrf($request($configurar)), 'nombreLocal' => 'LocalConfigurado',
         'direccionLocal' => 'DireccionConfigurada', 'zonaHoraria' => 'America/Lima', 'eliminado' => '0']);
     comprobar($r['status'] === 303
         && $puertas->query('SELECT nombreLocal FROM locales WHERE idLocal = 1')->fetchColumn() === 'LocalConfigurado',
         'La configuracion no escribe en OpenDoors.');
-    $restaurar = 'ModoAnfitrion/Configuracion/OpenDoors/RestaurarInformacion.php';
+    $restaurar = 'ModoOrquestista/Configuracion/OpenDoors/RestaurarInformacion.php';
     $r = $request($restaurar, ['csrf' => $csrf($request($restaurar)), 'alcance' => '1',
         'campos' => ['cantidadAperturasExitosas']]);
     comprobar($r['status'] === 303
@@ -380,18 +380,18 @@ try {
         'La restauracion no usa una transaccion en OpenDoors.');
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 0 WHERE idEmpresa = 1 AND idModulo = 1');
     comprobar($request($configurar)['status'] === 403 && $request($restaurar)['status'] === 403
-        && !str_contains($request('ModoAnfitrion/vistaAnfitrion.php')['body'], 'LocalConfigurado'),
+        && !str_contains($request('ModoOrquestista/Orquestista.php')['body'], 'LocalConfigurado'),
         'La configuracion o el menu no consultan las asignaciones en empresas.');
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 1 WHERE idEmpresa = 1 AND idModulo = 1');
 
     // Un segundo vínculo no invalida una sesión abierta.
     $pdo->exec('INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (2,1,1)');
-    comprobar($request('ModoAnfitrion/OpenDoors/Dashboard/resumen.php')['status'] === 200, 'La sesión abierta no admite múltiples empresas.');
+    comprobar($request('ModoOrquestista/OpenDoors/Dashboard/resumen.php')['status'] === 200, 'La sesión abierta no admite múltiples empresas.');
     $pdo->exec('DELETE FROM empresas_cuentas WHERE idEmpresa=2 AND idCuenta=1');
 
     comprobar($login(1)['status'] === 302, 'No restablece el ingreso con un solo vinculo.');
     $pdo->exec('DELETE FROM empresas_cuentas WHERE idEmpresa=1 AND idCuenta=1');
-    comprobar($request('ModoAnfitrion/OpenDoors/Accesos/listarAccesos.php')['status'] === 302, 'Mantiene la sesion sin vinculo.');
+    comprobar($request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['status'] === 302, 'Mantiene la sesion sin vinculo.');
     $pdo->exec('INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (1,1,1)');
 
     $cookies = [];
@@ -426,13 +426,13 @@ try {
     $r = $request($startup, ['csrf' => $csrf($request($startup)), 'nombreEmpresa' => 'NuevaEmpresa',
         'paisTelefono' => 'PE', 'telefonoContacto' => '900000000', 'correoCuenta' => 'startup@example.test',
         'pwd' => 'PruebaStartup12345', 'ingreso' => 'automatico']);
-    comprobar($r['status'] === 303 && $r['location'] === '../ModoAnfitrion/vistaAnfitrion',
+    comprobar($r['status'] === 303 && $r['location'] === '../ModoOrquestista/Orquestista',
         'Startup no guarda la configuracion en empresas.');
     $datosEmpresa = $pdo->query("SELECT nombreEmpresa, telefonoContacto, inicio FROM empresas WHERE idEmpresa = $idNuevaEmpresa")->fetch();
     comprobar((int) $puertas->query("SELECT COUNT(*) FROM empresas WHERE idEmpresa = $idNuevaEmpresa")->fetchColumn() === 1
         && $datosEmpresa['nombreEmpresa'] === 'NuevaEmpresa' && (int) $datosEmpresa['inicio'] === 0,
         'Startup no conserva el identificador de empresa en OpenDoors.');
-    comprobar($request('ModoAnfitrion/vistaAnfitrion.php')['status'] === 200,
+    comprobar($request('ModoOrquestista/Orquestista.php')['status'] === 200,
         'Una empresa sin OpenDoors asignado no puede entrar al sistema general.');
 
     comprobar(!preg_match('/(SQLSTATE|PHP Warning|PHP Fatal|PHP Notice)/', file_get_contents($log)), 'Hay errores en el log PHP.');

@@ -8,7 +8,7 @@ iniciarSesionSegura();
 $cuentaPendiente = $_SESSION['rec_sesiones_pendientes'] ?? 0;
 $mostrarDecision = is_int($cuentaPendiente) && $cuentaPendiente > 0;
 if (!$mostrarDecision && haySesionActiva()) {
-    recRedirigir('ModoAnfitrion/vistaAnfitrion');
+    recRedirigir('ModoOrquestista/Orquestista');
 }
 
 $error = '';
