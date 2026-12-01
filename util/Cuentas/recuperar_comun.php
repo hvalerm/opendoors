@@ -59,6 +59,9 @@ function recInicio(string $titulo, string $subtitulo, string $error = '', string
         input.codigo { letter-spacing: .3em; text-align: center; font-size: 1.2rem; }
         button.submit { width: 100%; padding: 13px; border: none; border-radius: 8px; background: linear-gradient(135deg, #2c5364, #3a8fb7); color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
         button.submit:hover { opacity: .92; }
+        .choices { display: flex; gap: 12px; }
+        button.choice { flex: 1; padding: 13px; border: none; border-radius: 8px; background: linear-gradient(135deg, #2c5364, #3a8fb7); color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        button.choice:hover { opacity: .92; }
         .error { background: #fdecea; color: #b3261e; border: 1px solid #f5c2be; padding: 10px 12px; border-radius: 8px; font-size: .88rem; margin-bottom: 18px; }
         .info { background: #e8f5ec; color: #17632c; border: 1px solid #a9d8b8; padding: 10px 12px; border-radius: 8px; font-size: .88rem; margin-bottom: 18px; }
         .volver { display: block; text-align: center; margin-top: 18px; font-size: .88rem; color: #2c6f94; text-decoration: none; }
@@ -76,10 +79,10 @@ function recInicio(string $titulo, string $subtitulo, string $error = '', string
 <?php
 }
 
-function recFin(): void
+function recFin(bool $mostrarVolver = true): void
 {
     ?>
-        <a class="volver" href="login">Volver a iniciar sesión</a>
+        <?php if ($mostrarVolver): ?><a class="volver" href="login">Volver a iniciar sesión</a><?php endif; ?>
     </main>
 </body>
 </html>

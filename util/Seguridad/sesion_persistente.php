@@ -19,6 +19,12 @@ function cookieSesionPersistente(string $valor, int $vence): void
     }
 }
 
+function eliminarSesionPersistenteVencida(PDO $pdo, string $selector, int $idCuenta, int $ahora): void
+{
+    $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence <= ?')
+        ->execute([$selector, $idCuenta, $ahora]);
+}
+
 function crearSesionPersistente(PDO $pdo, int $idCuenta): string
 {
     $selector = bin2hex(random_bytes(16));
@@ -49,7 +55,11 @@ function restaurarSesionPersistente(PDO $pdo): bool
     );
     $consulta->execute([$partes[1]]);
     $registro = $consulta->fetch(PDO::FETCH_ASSOC);
-    if (!$registro || (int) $registro['vence'] <= time()) {
+    $ahora = time();
+    if ($registro && (int) $registro['vence'] <= $ahora) {
+        eliminarSesionPersistenteVencida($pdo, $partes[1], (int) $registro['idCuenta'], $ahora);
+    }
+    if (!$registro || (int) $registro['vence'] <= $ahora) {
         cookieSesionPersistente('', time() - 3600);
         return false;
     }
@@ -80,8 +90,13 @@ function restaurarSesionPersistente(PDO $pdo): bool
             // Una solicitud paralela pudo rotar el mismo validador.
             $consulta->execute([$partes[1]]);
             $actualizado = $consulta->fetch(PDO::FETCH_ASSOC);
-            if (!$actualizado || (int) $actualizado['vence'] <= time()
-                || $actualizado['anteriorHash'] === null || (int) $actualizado['anteriorHasta'] < time()
+            $ahora = time();
+            if ($actualizado && (int) $actualizado['vence'] <= $ahora) {
+                eliminarSesionPersistenteVencida($pdo, $partes[1], (int) $actualizado['idCuenta'], $ahora);
+                cookieSesionPersistente('', $ahora - 3600);
+                return false;
+            }
+            if (!$actualizado || $actualizado['anteriorHash'] === null || (int) $actualizado['anteriorHasta'] < $ahora
                 || !hash_equals($actualizado['anteriorHash'], $hash)) {
                 return false;
             }

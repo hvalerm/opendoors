@@ -3,7 +3,8 @@ ESTRUCTURA DE MODULOS
 Cada modulo reside en Modulos\<nombre exacto de modulos.nombreModulo>.
 La coincidencia distingue mayusculas y minusculas incluso en Windows.
 Cada carpeta contiene menuLateral.php, Nucleo y Configuracion.
-GESTALO conserva estas carpetas preparadas, sin funcionalidad aun.
+Cada modulo tiene Nucleo\util\db.php para configurar su propia base de
+datos. GESTALO tiene la conexion preparada, sin paginas funcionales aun.
 
 El inicio de sesion no depende de la licencia de la empresa. vistaAnfitrion
 muestra los modulos habilitados de las empresas habilitadas vinculadas a la
@@ -49,8 +50,25 @@ UTILIDADES GENERALES
 
 Las implementaciones comunes estan agrupadas en util\BaseDatos, Correo,
 Configuracion, Cuentas, Seguridad y Soporte. La configuracion de
-la URL publica se edita en util\Configuracion\DatosWeb.php. El certificado CA
-opcional mantiene su ubicacion anterior en util\ca.pem.
+la URL publica se edita en util\Configuracion\DatosWeb.php. Las conexiones
+de empresas, OpenDoors y GESTALO usan UTC (+00:00). Las fechas existentes deben
+adaptarse antes de utilizar esta configuracion; no se convierten solas.
+PHP conserva America/Guayaquil como zona predeterminada. Las conexiones
+MySQL no cargan un certificado CA local ni verifican el certificado del
+servidor.
+
+util\BaseDatos\conexion_mysql.php concentra la creacion y configuracion
+de conexiones. No duplicar esa logica dentro de los modulos:
+- util\BaseDatos\db.php: getPDO(), variable DB_NAME_EMPRESAS.
+- Modulos\OpenDoors\Nucleo\util\db.php: getOpenDoorsPDO(), DB_NAME_OPENDOORS.
+- Modulos\GESTALO\Nucleo\util\db.php: getGestaloPDO(), DB_NAME_GESTALO.
+Los nombres se configuran mediante variables de entorno; no se crean bases
+ni se ejecutan migraciones al incluir estos archivos. Cada acceso PDO
+conserva una unica conexion estatica por peticion o proceso PHP, creada solo
+al llamar a la funcion. require_once carga las utilidades comunes una sola
+vez. Las funciones propias del modulo usan nombres distintos para evitar
+colisiones. Nuevas paginas de modulo deben incluir su Nucleo\util\db.php;
+la conexion de empresas se usa aparte cuando se necesitan cuentas o permisos.
 
 Las referencias PHP y los comandos externos deben usar las rutas de las
 subcarpetas; las rutas anteriores en la raiz de util ya no existen.

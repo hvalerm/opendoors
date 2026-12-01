@@ -127,6 +127,7 @@ function haySesionActiva(bool $registrarActividad = true): bool
             $stmt = $pdo->prepare('SELECT 1 FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence > ?');
             $stmt->execute([$_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora]);
             if (!$stmt->fetchColumn()) {
+                eliminarSesionPersistenteVencida($pdo, $_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora);
                 cookieSesionPersistente('', time() - 3600);
                 cerrarSesion();
                 return false;

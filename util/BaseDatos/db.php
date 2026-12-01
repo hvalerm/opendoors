@@ -7,11 +7,5 @@ define('DB_NAME_EMPRESAS', getenv('DB_NAME_EMPRESAS'));
 function getPDO(): PDO
 {
     static $pdo = null;
-    return $pdo ??= crearConexionPDO(DB_NAME_EMPRESAS, '-05:00');
-}
-
-function getMySQLi(): mysqli
-{
-    static $mysqli = null;
-    return $mysqli ??= crearConexionMySQLi(DB_NAME_EMPRESAS, '-05:00');
+    return $pdo ??= crearConexionPDO(DB_NAME_EMPRESAS, '+00:00');
 }

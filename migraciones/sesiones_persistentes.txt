@@ -7,8 +7,13 @@ para recordar sesiones como para revocarlas al cambiar una contrasena.
 La opcion dura tres meses calendario desde el inicio de sesion; cuando el dia
 no existe en el mes de vencimiento se usa el ultimo dia de ese mes. No se
 renueva el plazo por actividad. Se necesita HTTPS para proteger la cookie
-durante la transmision. El cierre de sesion revoca el navegador actual; la
-recuperacion de contrasena revoca todos los navegadores recordados.
+durante la transmision. El cierre de sesion revoca el navegador actual; al
+recuperar la contrasena se pregunta si se revocan las sesiones recordadas.
+
+Al comprobar una sesion persistente vencida, se elimina su registro. Esto
+requiere una peticion que permita identificarlo; si la cookie ya desaparecio
+y no queda una sesion activa, el registro permanece hasta otra limpieza,
+por ejemplo al iniciar una nueva sesion recordada de la misma cuenta.
 
 Al deshabilitar una cuenta o todas sus empresas, se rechazan sus sesiones
 recordadas al siguiente uso. Si la deshabilitacion se hace fuera de la

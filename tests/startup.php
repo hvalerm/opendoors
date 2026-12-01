@@ -45,6 +45,7 @@ try {
         'ApiSystem/api_restore.php', 'ApiSystem/ordenDeApertura_porLinkAcceso.php',
         'ModoAnfitrion/vistaAnfitrion.php', 'Modulos/OpenDoors/menuLateral.php', 'Modulos/OpenDoors/guia.php',
         'Modulos/OpenDoors/menuLateral.js', 'Modulos/GESTALO/menuLateral.php',
+        'Modulos/GESTALO/Nucleo/util/db.php',
         'Modulos/OpenDoors/Nucleo/accesoPuerta.php', 'Modulos/OpenDoors/Nucleo/puertaAccionada.php',
         'Modulos/OpenDoors/Nucleo/util/api_dispositivo.php',
         'Modulos/OpenDoors/Nucleo/ApiSystem/api_board.php', 'Modulos/OpenDoors/Nucleo/ApiSystem/api_microcontrolador.php',
@@ -1128,7 +1129,8 @@ PHP);
     $pdo->exec('DELETE FROM empresas_modulos WHERE idEmpresa = 3 AND idModulo = 4');
     $pdo->exec('DELETE FROM modulos WHERE idModulo = 4');
     comprobarStartup($request([], 'Modulos/OpenDoors/menuLateral.php')['status'] === 403
-        && $request([], 'Modulos/OpenDoors/Nucleo/util/db.php')['status'] === 403,
+        && $request([], 'Modulos/OpenDoors/Nucleo/util/db.php')['status'] === 403
+        && $request([], 'Modulos/GESTALO/Nucleo/util/db.php')['status'] === 403,
         'Los archivos internos del módulo no deben publicarse por HTTP.');
     comprobarStartup($request([], 'vendor/autoload.php')['status'] === 403
         && $request([], 'composer.json')['status'] === 403
@@ -2045,8 +2047,50 @@ PHP);
     $cookies = [];
     $formulario = $request([], 'login');
     $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
-    $pdo->exec('UPDATE sesiones_persistentes SET vence = ' . (time() - 1));
-    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'Una sesion recordada vencida debe finalizar incluso si sigue activa.');
+    $dispositivoVencido = $cookies;
+    $selectorVencido = substr($cookies['sim_recordar'], 0, 32);
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $dispositivoVigente = $cookies;
+    $selectorVigente = substr($cookies['sim_recordar'], 0, 32);
+    $vencerSesion = $pdo->prepare('UPDATE sesiones_persistentes SET vence = ? WHERE selector = ?');
+    $existeSesion = $pdo->prepare('SELECT COUNT(*) FROM sesiones_persistentes WHERE selector = ?');
+    $vencerSesion->execute([time() - 1, $selectorVencido]);
+    $vencerSesion->closeCursor();
+    $cookies = $dispositivoVencido;
+    $respuestaVencida = $request([], 'protegida.php');
+    $existeSesion->execute([$selectorVencido]);
+    $restantes = (int) $existeSesion->fetchColumn();
+    $existeSesion->closeCursor();
+    comprobarStartup($respuestaVencida['status'] === 302 && $restantes === 0,
+        'Una sesion activa vencida debe finalizar y eliminar su registro.');
+    $cookies = $dispositivoVigente;
+    comprobarStartup($request([], 'protegida.php')['status'] === 200,
+        'Eliminar una sesion vencida no debe afectar otro navegador vigente.');
+
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
+    $selectorVencido = substr($cookies['sim_recordar'], 0, 32);
+    $vencerSesion->execute([time() - 1, $selectorVencido]);
+    $vencerSesion->closeCursor();
+    unset($cookies['PHPSESSID']);
+    $respuestaVencida = $request([], 'protegida.php');
+    $existeSesion->execute([$selectorVencido]);
+    $restantes = (int) $existeSesion->fetchColumn();
+    $existeSesion->closeCursor();
+    comprobarStartup($respuestaVencida['status'] === 302 && $restantes === 0,
+        'Al restaurar una sesion vencida se debe rechazar y eliminar su registro.');
+    $existeSesion->execute([$selectorVigente]);
+    $restantes = (int) $existeSesion->fetchColumn();
+    $existeSesion->closeCursor();
+    comprobarStartup($restantes === 1,
+        'Al restaurar una sesion vencida no se debe eliminar otra sesion vigente.');
+    $cookies = $dispositivoVigente;
+    $sesionVigente = json_decode($request([], 'sesion.php')['body'], true);
+    $request([], 'logout', post: ['csrf' => $sesionVigente['csrf']]);
+    unset($vencerSesion, $existeSesion);
     $cookies = [];
     $formulario = $request([], 'login');
     $request([], 'login', post: $credenciales + ['csrf' => $csrf($formulario), 'recordar' => '1']);
@@ -2101,16 +2145,46 @@ PHP);
         'csrf' => $csrf($formulario), 'password' => 'OtraClaveSegura123!', 'password2' => 'OtraClaveSegura123!',
     ];
     $pdo->exec('ALTER TABLE sesiones_persistentes RENAME TO sesiones_no_disponibles');
-    $falloCambio = $request([], 'nueva_password', post: $datosCambio);
-    comprobarStartup(str_contains($falloCambio['body'], 'No se pudo cambiar la contraseña')
-        && password_verify('ClaveSegura123!', $pdo->query("SELECT pwd FROM cuentas WHERE idCuenta = $idCuentaExistente")->fetchColumn())
-        && (int) $pdo->query('SELECT COUNT(*) FROM recuperacion_password')->fetchColumn() === 1,
-        'Si falla la revocacion debe revertirse el cambio de contrasena y conservarse el codigo.');
-    $pdo->exec('ALTER TABLE sesiones_no_disponibles RENAME TO sesiones_persistentes');
     $cambio = $request([], 'nueva_password', post: $datosCambio);
-    comprobarStartup($cambio['status'] === 302 && $cambio['location'] === 'login?cambiada=1'
+    comprobarStartup($cambio['status'] === 302 && $cambio['location'] === 'nueva_password?sesiones=1'
+        && password_verify('OtraClaveSegura123!', $pdo->query("SELECT pwd FROM cuentas WHERE idCuenta = $idCuentaExistente")->fetchColumn())
+        && (int) $pdo->query('SELECT COUNT(*) FROM recuperacion_password')->fetchColumn() === 0,
+        'La recuperación debe cambiar la contraseña aunque la tabla de sesiones no esté disponible.');
+    $pdo->exec('ALTER TABLE sesiones_no_disponibles RENAME TO sesiones_persistentes');
+    comprobarStartup((int) $pdo->query("SELECT COUNT(*) FROM sesiones_persistentes WHERE idCuenta = $idCuentaExistente")->fetchColumn() === 2,
+        'La recuperación debe conservar las sesiones hasta que el usuario elija cerrarlas.');
+    $formularioDecision = $request([], 'nueva_password');
+    $conservar = $request([], 'nueva_password', post: [
+        'csrf' => $csrf($formularioDecision), 'cerrar_sesiones' => 'no',
+    ]);
+    comprobarStartup($conservar['status'] === 302 && $conservar['location'] === 'login?cambiada=1'
+        && (int) $pdo->query("SELECT COUNT(*) FROM sesiones_persistentes WHERE idCuenta = $idCuentaExistente")->fetchColumn() === 2,
+        'Elegir No debe conservar las sesiones recordadas.');
+
+    $pdo->exec("INSERT OR REPLACE INTO recuperacion_password VALUES ($idCuentaExistente, 1, '2099-12-31 00:00:00')");
+    $cookies = [];
+    $request(['cuenta' => $idCuentaExistente], 'preparar_recuperacion.php');
+    $formulario = $request([], 'nueva_password');
+    $cambio = $request([], 'nueva_password', post: [
+        'csrf' => $csrf($formulario), 'password' => 'OtraClaveSegura123!', 'password2' => 'OtraClaveSegura123!',
+    ]);
+    comprobarStartup($cambio['status'] === 302 && $cambio['location'] === 'nueva_password?sesiones=1',
+        'Una segunda recuperación debe volver a ofrecer la decision.');
+    $formularioDecision = $request([], 'nueva_password');
+    $datosDecision = ['csrf' => $csrf($formularioDecision), 'cerrar_sesiones' => 'si'];
+    $pdo->exec('ALTER TABLE sesiones_persistentes RENAME TO sesiones_no_disponibles');
+    $falloCierre = $request([], 'nueva_password', post: $datosDecision);
+    comprobarStartup(str_contains($falloCierre['body'], 'No se pudieron cerrar las sesiones de otros dispositivos')
+        && password_verify('OtraClaveSegura123!', $pdo->query("SELECT pwd FROM cuentas WHERE idCuenta = $idCuentaExistente")->fetchColumn()),
+        'Debe informar si no puede eliminar las sesiones elegidas.');
+    $pdo->exec('ALTER TABLE sesiones_no_disponibles RENAME TO sesiones_persistentes');
+    $formularioDecision = $request([], 'nueva_password');
+    $cierre = $request([], 'nueva_password', post: [
+        'csrf' => $csrf($formularioDecision), 'cerrar_sesiones' => 'si',
+    ]);
+    comprobarStartup($cierre['status'] === 302 && $cierre['location'] === 'login?cambiada=1'
         && (int) $pdo->query("SELECT COUNT(*) FROM sesiones_persistentes WHERE idCuenta = $idCuentaExistente")->fetchColumn() === 0,
-        'Cambiar la contrasena debe revocar todas las credenciales de la cuenta.');
+        'Elegir Sí debe revocar todas las credenciales recordadas de la cuenta.');
     foreach ([$dispositivoA, $dispositivoB] as $dispositivo) {
         $cookies = $dispositivo;
         comprobarStartup($request([], 'protegida.php')['status'] === 302,

@@ -43,7 +43,7 @@ try {
     $createdGestalo = true;
     foreach (['empresas' => $db, 'opendoors' => $dbPuertas] as $esquema => $destino) {
         $pdo->exec("USE `$destino`");
-        $pdo->exec("SET time_zone = '" . ($esquema === 'empresas' ? '-05:00' : '+00:00') . "'");
+        $pdo->exec("SET time_zone = '+00:00'");
         $delimiter = ';';
         $sql = '';
         foreach (file($root . DIRECTORY_SEPARATOR . 'DBs' . DIRECTORY_SEPARATOR . $esquema . '.sql') as $line) {
@@ -84,12 +84,20 @@ try {
     comprobar(trim($sql) === '', 'La migracion de aperturas no se importo completamente.');
     $pdo->exec(file_get_contents($root . DIRECTORY_SEPARATOR . 'migraciones' . DIRECTORY_SEPARATOR . 'dispositivo_unico_por_local.sql'));
     foreach (['DB_HOST' => '127.0.0.1', 'DB_PORT' => (string) $port, 'DB_USER' => 'root', 'DB_PASS' => '',
-        'DB_NAME_EMPRESAS' => $db, 'DB_NAME_OPENDOORS' => $dbPuertas] as $nombre => $valor) {
+        'DB_NAME_EMPRESAS' => $db, 'DB_NAME_OPENDOORS' => $dbPuertas,
+        'DB_NAME_GESTALO' => $dbGestalo] as $nombre => $valor) {
         putenv("$nombre=$valor");
     }
     require_once $root . '/Modulos/OpenDoors/Nucleo/util/db.php';
     comprobar(!function_exists('getPDO'), 'La conexion de OpenDoors depende de la conexion general.');
     $puertas = getOpenDoorsPDO();
+    require_once $root . '/Modulos/GESTALO/Nucleo/util/db.php';
+    comprobar(!function_exists('getPDO'), 'La conexion de GESTALO depende de la conexion general.');
+    $gestalo = getGestaloPDO();
+    comprobar($gestalo === getGestaloPDO() && $gestalo !== $puertas
+        && $gestalo->query('SELECT DATABASE()')->fetchColumn() === $dbGestalo
+        && $gestalo->query('SELECT @@session.time_zone')->fetchColumn() === '+00:00',
+        'GESTALO debe reutilizar su conexion independiente y seleccionar su base en UTC.');
     require_once $root . DIRECTORY_SEPARATOR . 'util' . DIRECTORY_SEPARATOR . 'BaseDatos' . DIRECTORY_SEPARATOR . 'db.php';
     $pdo = getPDO();
     comprobar($pdo !== $puertas && $pdo === getPDO() && $puertas === getOpenDoorsPDO(),
@@ -97,12 +105,11 @@ try {
     comprobar($pdo->query('SELECT DATABASE()')->fetchColumn() === $db
         && $puertas->query('SELECT DATABASE()')->fetchColumn() === $dbPuertas,
         'Las conexiones no seleccionan los esquemas configurados.');
-    comprobar($pdo->query('SELECT @@session.time_zone')->fetchColumn() === '-05:00'
+    comprobar($pdo->query('SELECT @@session.time_zone')->fetchColumn() === '+00:00'
         && $puertas->query('SELECT @@session.time_zone')->fetchColumn() === '+00:00',
         'Las conexiones no configuran las zonas horarias.');
-    comprobar(getMySQLi()->query('SELECT DATABASE()')->fetch_row()[0] === $db
-        && getOpenDoorsMySQLi()->query('SELECT DATABASE()')->fetch_row()[0] === $dbPuertas,
-        'MySQLi no separa las bases.');
+    comprobar(getOpenDoorsMySQLi()->query('SELECT DATABASE()')->fetch_row()[0] === $dbPuertas,
+        'MySQLi no selecciona la base de OpenDoors.');
     comprobar(!$pdo->query("SHOW TABLES LIKE 'locales'")->fetchColumn()
         && !$puertas->query("SHOW TABLES LIKE 'cuentas'")->fetchColumn(),
         'Las tablas de cada modulo no estan aisladas.');
@@ -398,7 +405,13 @@ try {
     comprobar($r['location'] === 'nueva_password', 'No verifica el codigo.');
     $r = $request('nueva_password.php', ['csrf' => $csrf($request('nueva_password.php')),
         'password' => 'NuevaPrueba12345', 'password2' => 'NuevaPrueba12345']);
-    comprobar($r['location'] === 'login?cambiada=1', 'No actualiza la clave.');
+    comprobar($r['location'] === 'nueva_password?sesiones=1', 'No presenta la decision sobre sesiones recordadas.');
+    $decision = $request('nueva_password.php');
+    comprobar(str_contains($decision['body'], 'name="cerrar_sesiones" value="si"')
+        && str_contains($decision['body'], 'name="cerrar_sesiones" value="no"'),
+        'No ofrece las opciones Sí y No después de recuperar la clave.');
+    $r = $request('nueva_password.php', ['csrf' => $csrf($decision), 'cerrar_sesiones' => 'no']);
+    comprobar($r['location'] === 'login?cambiada=1', 'No continúa al elegir conservar las sesiones.');
     comprobar($login(1, 'NuevaPrueba12345')['status'] === 302, 'No permite ingresar con la clave recuperada.');
     comprobar((int) $pdo->query('SELECT COUNT(*) FROM recuperacion_password')->fetchColumn() === 0, 'No consume el codigo.');
     comprobar((int) $pdo->query('SELECT COUNT(*) FROM logs_empresas_cuentas')->fetchColumn() > 0, 'No registra los vinculos.');
