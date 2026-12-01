@@ -43,6 +43,17 @@ redirecciones y consultas posteriores, sin confiar en el valor sin validarlo.
 En OpenDoors el vencimiento limita el panel, no las API de dispositivos ni
 los enlaces publicos de apertura.
 
+modulos.habilitado es el interruptor global: si vale 0, bloquea el panel,
+las paginas directas, los enlaces publicos y las API de dispositivos,
+aunque empresas_modulos este habilitado y la licencia siga vigente.
+El panel no ejecuta el menu del modulo deshabilitado. Muestra un aviso y
+el acceso al WhatsApp de soporte (soporte.idSoporte = 1); si falta el
+telefono, informa que el contacto no esta disponible. Las API responden
+403 en JSON. Toda nueva entrada publica de un modulo debe comprobar
+requerirModuloGlobal() antes de operar. No se modifican datos ni ordenes
+ya emitidas al deshabilitar: el seguimiento temporal existente puede
+resolver su vencimiento, pero las API no reciben ni confirman ordenes.
+
 Las rutas web anteriores de OpenDoors siguen funcionando por las reglas de
 .htaccess; las API y el acceso publico mantienen sus rutas mediante archivos
 de entrada. El servidor debe permitir mod_rewrite y AllowOverride. Las

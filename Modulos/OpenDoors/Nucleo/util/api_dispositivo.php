@@ -2,6 +2,7 @@
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/aperturas.php';
 require_once __DIR__ . '/../../../../util/Seguridad/enc.php';
+require_once __DIR__ . '/../../../../util/Seguridad/estado_modulo.php';
 
 enum OperacionDispositivo
 {
@@ -21,6 +22,7 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
 {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    requerirModuloGlobal('OpenDoors', true);
 
     $restablecer = $operacion === OperacionDispositivo::Restablecer;
     if ($restablecer && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {

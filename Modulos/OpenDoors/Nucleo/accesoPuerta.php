@@ -4,6 +4,8 @@ require_once __DIR__ . '/../../../util/Configuracion/DatosWeb.php';
 require_once __DIR__ . '/util/vigencia_accesos.php';
 require_once __DIR__ . '/util/estado_dispositivo.php';
 require_once __DIR__ . '/util/aperturas.php';
+require_once __DIR__ . '/../../../util/Seguridad/estado_modulo.php';
+requerirModuloGlobal('OpenDoors', $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'validar');
 
 header('Cache-Control: no-store');
 // El token viaja en la URL: no debe filtrarse por Referer ni indexarse

@@ -39,6 +39,7 @@ try {
     foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
         'util/Seguridad/enc.php', 'util/Seguridad/verificar.php', 'util/Seguridad/seguridad.php', 'util/Seguridad/modulos.php', 'util/Seguridad/intentos_login.php',
         'util/Seguridad/sesion_persistente.php',
+        'util/Seguridad/estado_modulo.php',
         'util/Cuentas/recuperar_comun.php',
         'util/Configuracion/DatosWeb.php', 'util/Soporte/contacto.php', 'util/BaseDatos/db.php',
         'ApiSystem/api_board.php', 'ApiSystem/api_microcontrolador.php',
@@ -208,12 +209,12 @@ recFin();
     $pdo->exec('CREATE TABLE empresas_cuentas (idEmpresa INTEGER REFERENCES empresas(idEmpresa),
         idCuenta INTEGER REFERENCES cuentas(idCuenta), idCargo INTEGER REFERENCES cargos(idCargo),
         PRIMARY KEY (idEmpresa, idCuenta))');
-    $pdo->exec('CREATE TABLE modulos (idModulo INTEGER PRIMARY KEY, nombreModulo TEXT NOT NULL)');
+    $pdo->exec('CREATE TABLE modulos (idModulo INTEGER PRIMARY KEY, nombreModulo TEXT NOT NULL, habilitado INTEGER NOT NULL DEFAULT 1)');
     $pdo->exec('CREATE TABLE empresas_modulos (idEmpresa INTEGER REFERENCES empresas(idEmpresa),
         idModulo INTEGER REFERENCES modulos(idModulo), habilitado INTEGER NOT NULL DEFAULT 0,
         licenciaExpira TEXT NOT NULL DEFAULT "2099-12-31 00:00:00",
         PRIMARY KEY (idEmpresa, idModulo))');
-    $pdo->exec("INSERT INTO modulos VALUES (1, 'OpenDoors'), (2, 'GESTALO'),
+    $pdo->exec("INSERT INTO modulos (idModulo, nombreModulo) VALUES (1, 'OpenDoors'), (2, 'GESTALO'),
         (3, 'Otro & <modulo>')");
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (1, 1, 1), (1, 2, 1)');
     $pdo->exec('CREATE TABLE locales (idLocal INTEGER PRIMARY KEY, idEmpresa INTEGER,
@@ -760,6 +761,65 @@ recFin();
         }
     }
     $idsVigencia = $pdo->query("SELECT token, idAcceso FROM accesos WHERE token IN ('VigenciaActual', 'VigenciaFutura')")->fetchAll(PDO::FETCH_KEY_PAIR);
+    $pdo->exec("INSERT INTO soporte VALUES (1, '+51987654321')");
+    $pdo->exec('UPDATE modulos SET habilitado = 0 WHERE idModulo = 1');
+    foreach (['modulo-1/deshabilitado', 'configuracion/modulo-1/deshabilitado'] as $seccionBloqueada) {
+        $bloqueado = $request(['seccion' => $seccionBloqueada], 'ModoOrquestista/Orquestista');
+        comprobarStartup($bloqueado['status'] === 200
+            && str_contains($bloqueado['body'], 'El módulo ha sido deshabilitado y no se puede usar.')
+            && str_contains($bloqueado['body'], 'https://wa.me/51987654321')
+            && !str_contains($bloqueado['body'], 'OpenDoors/Dashboard/resumen')
+            && !str_contains($bloqueado['body'], '<iframe'),
+            'El menú y Configuración deben bloquear el módulo globalmente y ofrecer soporte.');
+    }
+    foreach (['ModoOrquestista/OpenDoors/Dashboard/resumen',
+        'ModoOrquestista/Configuracion/OpenDoors/locales.php', 'accesoPuerta'] as $rutaBloqueada) {
+        $bloqueado = $request(['token' => 'VigenciaActual'], $rutaBloqueada);
+        comprobarStartup($bloqueado['status'] === 403
+            && str_contains($bloqueado['body'], 'https://wa.me/51987654321'),
+            'Una página directa o enlace público no debe permitir usar un módulo deshabilitado.');
+    }
+    $estadoAnteriorModulo = $pdo->query('SELECT * FROM microcontroladores ORDER BY idMicrocontrolador')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ([
+        ['accesoPuerta', ['accion' => 'validar', 'token' => 'VigenciaActual']],
+        ['ApiSystem/ordenDeApertura_porLinkAcceso', ['token' => 'VigenciaActual']],
+        ['ApiSystem/api_restore', ['cifrado' => cifrarStartup('200')]],
+    ] as [$rutaBloqueada, $postBloqueado]) {
+        $bloqueado = $request([], $rutaBloqueada, post: $postBloqueado);
+        $datosBloqueados = json_decode($bloqueado['body'], true);
+        comprobarStartup($bloqueado['status'] === 403
+            && ($datosBloqueados['error'] ?? '') === 'modulo_deshabilitado'
+            && ($datosBloqueados['soporte'] ?? '') === 'https://wa.me/51987654321',
+            'Las API deben rechazar el módulo deshabilitado con JSON y contacto de soporte.');
+    }
+    foreach (['ApiSystem/api_microcontrolador', 'ApiSystem/api_board'] as $rutaBloqueada) {
+        comprobarStartup($request(['cifrado' => cifrarStartup('200')], $rutaBloqueada)['status'] === 403,
+            'Las API de consulta y legado deben respetar la deshabilitación global.');
+    }
+    comprobarStartup($request(['confirmacion' => 'invalida', 'estado' => '1'], 'ModoOrquestista/OpenDoors/puertaAccionada')['status'] === 403
+        && $pdo->query('SELECT * FROM microcontroladores ORDER BY idMicrocontrolador')->fetchAll(PDO::FETCH_ASSOC) === $estadoAnteriorModulo
+        && (int) $pdo->query("SELECT ejecutado FROM accesos WHERE token = 'VigenciaActual'")->fetchColumn() === 0,
+        'El bloqueo no debe modificar dispositivos ni consumir accesos.');
+    $pdo->exec('DELETE FROM soporte');
+    comprobarStartup(str_contains($request(['token' => 'VigenciaActual'], 'accesoPuerta')['body'],
+        'El contacto de WhatsApp de soporte no está disponible'),
+        'Debe informar si falta el teléfono de soporte, sin inventar un enlace.');
+    $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = '2000-01-01' WHERE idEmpresa = 3 AND idModulo = 1");
+    $bloqueado = $request(['seccion' => 'modulo-1/deshabilitado'], 'ModoOrquestista/Orquestista');
+    comprobarStartup(str_contains($bloqueado['body'], 'El módulo ha sido deshabilitado y no se puede usar.')
+        && !str_contains($bloqueado['body'], 'La licencia del módulo expiró.'),
+        'La deshabilitación global debe tener prioridad sobre una licencia vencida.');
+    $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = '2099-12-31 00:00:00' WHERE idEmpresa = 3 AND idModulo = 1");
+    $pdo->exec('UPDATE modulos SET habilitado = 1 WHERE idModulo = 1');
+    $pdo->exec('ALTER TABLE modulos RENAME TO modulos_no_disponibles');
+    $falloEstadoModulo = $request([], 'ApiSystem/api_microcontrolador');
+    comprobarStartup($falloEstadoModulo['status'] === 503
+        && (json_decode($falloEstadoModulo['body'], true)['ok'] ?? true) === false,
+        'Un fallo al validar el módulo debe bloquear la API y responder un error explícito.');
+    $pdo->exec('ALTER TABLE modulos_no_disponibles RENAME TO modulos');
+    comprobarStartup($request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 200
+        && (json_decode($request([], 'accesoPuerta', post: ['accion' => 'validar', 'token' => 'VigenciaActual'])['body'], true)['valido'] ?? false),
+        'Rehabilitar el módulo debe restablecer el acceso sin reiniciar sesión.');
     $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = datetime('now', '-1 day') WHERE idEmpresa = 3 AND idModulo = 1");
     comprobarStartup($request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 403
         && !str_contains($request([], 'ModoOrquestista/Orquestista')['body'], 'puertas-prueba/dashboard')
@@ -1110,7 +1170,7 @@ return static fn(array $modulo, string $nombreWeb): array => [
 ];
 PHP);
     file_put_contents($tmp . '/Modulos/ModuloPrueba/Nucleo/pagina.php', '<?php echo "Modulo funcional";');
-    $pdo->exec("INSERT INTO modulos VALUES (4, 'ModuloPrueba')");
+    $pdo->exec("INSERT INTO modulos (idModulo, nombreModulo) VALUES (4, 'ModuloPrueba')");
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 4, 1)');
     $response = $request(['seccion' => 'modulo-prueba/prueba'], $panel);
     comprobarStartup(str_contains($response['body'], 'src="../Modulos/ModuloPrueba/Nucleo/pagina.php?embed=1"')

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../util/Seguridad/verificar.php';
 requerirSesion();
+require_once __DIR__ . '/../util/Seguridad/estado_modulo.php';
 
 $usuario = usuarioActual();
 $h = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
@@ -10,7 +11,7 @@ try {
     $empresas = empresasCuenta(getPDO(), (int) $_SESSION['usuario_id']);
     $multiempresa = count($empresas) > 1;
     $stmt = getPDO()->prepare(
-        'SELECT m.idModulo, m.nombreModulo, e.idEmpresa, e.nombreEmpresa,
+        'SELECT m.idModulo, m.nombreModulo, m.habilitado AS modulo_habilitado, e.idEmpresa, e.nombreEmpresa,
                 (DATE(em.licenciaExpira) >= CURRENT_DATE) AS vigente
          FROM empresas_cuentas ec
          INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
@@ -36,6 +37,20 @@ $itemsConfiguracion = [];
 $scriptsModulos = [];
 $definicionesModulos = [];
 $noDisponibles = [];
+$deshabilitados = [];
+$telefonoSoporteModulo = null;
+try {
+    foreach ($modulos as $asignaciones) {
+        if (!$asignaciones[0]['modulo_habilitado']) {
+            $telefonoSoporteModulo = obtenerTelefonoSoporte(getPDO());
+            break;
+        }
+    }
+} catch (PDOException $e) {
+    error_log('No se pudo cargar el contacto de soporte: ' . $e->getMessage());
+    http_response_code(503);
+    exit('No se pudo cargar el contacto de soporte. Inténtalo más tarde.');
+}
 $iconoModulo = 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z';
 $iconoEmpresa = 'M4 2h12v20H4zM7 5v2h2V5zm4 0v2h2V5zM7 9v2h2V9zm4 0v2h2V9zm-4 4v2h2v-2zm4 0v2h2v-2zm-2 4v5h2v-5zm9-7h2v12h-2z';
 $carpetasModulos = scandir(__DIR__ . '/../Modulos');
@@ -64,6 +79,16 @@ foreach ($modulos as $asignaciones) {
     $modulo = $asignaciones[0];
     $nombreModulo = $modulo['nombreModulo'];
     $claveModulo = 'modulo-' . (int) $modulo['idModulo'];
+    if (!$modulo['modulo_habilitado']) {
+        $deshabilitados[$claveModulo . '/deshabilitado'] = true;
+        $deshabilitados['configuracion/' . $claveModulo . '/deshabilitado'] = true;
+        $opciones = [['Módulo deshabilitado', null, null, 'deshabilitado']];
+        $definicionesModulos[] = [
+            'principal' => [$nombreModulo, $iconoModulo, $opciones, null, $claveModulo],
+            'configuracion' => [$nombreModulo, $opciones, null, $claveModulo, $iconoModulo],
+        ];
+        continue;
+    }
     $archivo = __DIR__ . '/../Modulos/' . $nombreModulo . '/menuLateral.php';
     if ($nombreModulo === '.' || $nombreModulo === '..' || preg_match('~[\\\\/\x00-\x1f\x7f]~', $nombreModulo)
         || !in_array($nombreModulo, $carpetasModulos, true) || !is_file($archivo)) {
@@ -356,7 +381,11 @@ if (!isset($validas[$actual])) {
             <section class="panel">
                 <?php if ($actual): ?>
                     <h2><?= $h(implode(' › ', $validas[$actual])) ?></h2>
-                    <p><?= isset($noDisponibles[$actual]) ? 'Módulo no disponible.' : 'Sección en construcción.' ?></p>
+                    <?php if (isset($deshabilitados[$actual])): ?>
+                        <?= avisoModuloDeshabilitado($telefonoSoporteModulo) ?>
+                    <?php else: ?>
+                        <p><?= isset($noDisponibles[$actual]) ? 'Módulo no disponible.' : 'Sección en construcción.' ?></p>
+                    <?php endif; ?>
                 <?php else: ?>
                     <h2>Bienvenido, <?= $h($usuario['nombre']) ?></h2>
                     <p>Selecciona una opción del menú lateral.</p>

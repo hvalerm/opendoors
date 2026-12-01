@@ -1,12 +1,13 @@
 <?php
 require_once __DIR__ . '/../BaseDatos/db.php';
+require_once __DIR__ . '/estado_modulo.php';
 
 function moduloDisponible(int $idEmpresa, string $nombreModulo): bool
 {
     $stmt = getPDO()->prepare(
         'SELECT m.nombreModulo FROM empresas_modulos em
          INNER JOIN modulos m ON m.idModulo = em.idModulo
-         WHERE em.idEmpresa = ? AND em.habilitado = 1 AND DATE(em.licenciaExpira) >= CURRENT_DATE'
+         WHERE em.idEmpresa = ? AND m.habilitado = 1 AND em.habilitado = 1 AND DATE(em.licenciaExpira) >= CURRENT_DATE'
     );
     $stmt->execute([$idEmpresa]);
     return in_array($nombreModulo, $stmt->fetchAll(PDO::FETCH_COLUMN), true);
@@ -15,6 +16,7 @@ function moduloDisponible(int $idEmpresa, string $nombreModulo): bool
 function requerirModulo(string $nombreModulo, ?int $idEmpresa = null): void
 {
     try {
+        requerirModuloGlobal($nombreModulo);
         if (!moduloDisponible($idEmpresa ?? (int) $_SESSION['empresa_id'], $nombreModulo)) {
             http_response_code(403);
             exit('El módulo no está habilitado o su licencia ha vencido.');

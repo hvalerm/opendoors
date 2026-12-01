@@ -54,8 +54,13 @@
                     cache: 'no-store',
                     signal: actual.signal
                 });
-                if (!res.ok) throw new Error('No se pudo consultar el estado.');
                 var estado = await res.json();
+                if (res.status === 403 && estado.error === 'modulo_deshabilitado') {
+                    detener();
+                    window.location.reload();
+                    return;
+                }
+                if (!res.ok) throw new Error('No se pudo consultar el estado.');
                 if (!actual.signal.aborted && visible() && !enviando) {
                     mostrar(estado.valido === true, estado.mensaje || '');
                 }

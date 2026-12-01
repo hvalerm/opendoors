@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../../util/Soporte/contacto.php';
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
+requerirModuloGlobal('OpenDoors', isset($_GET['estado']));
 
 $idLocal = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $idSolicitud = $_GET['solicitud'] ?? null;
@@ -321,9 +322,13 @@ $urlSoporte = $telefonoSoporte !== null
                         cache: 'no-store',
                         signal: controller.signal
                     });
-                    if (!respuesta.ok) throw new Error('No se pudo consultar el estado de la puerta.');
-
                     var datos = await respuesta.json();
+                    if (respuesta.status === 403 && datos.error === 'modulo_deshabilitado') {
+                        finalizado = true;
+                        window.location.reload();
+                        return;
+                    }
+                    if (!respuesta.ok) throw new Error('No se pudo consultar el estado de la puerta.');
                     if (datos.estado === 'pendiente') {
                         limite = Date.now() + datos.segundos_restantes * 1000;
                         actualizarCuentaRegresiva();

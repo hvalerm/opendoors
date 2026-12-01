@@ -5,6 +5,8 @@ require_once __DIR__ . '/../util/iniciar_seguimiento.php';
 require_once __DIR__ . '/../util/estado_dispositivo.php';
 require_once __DIR__ . '/../../../../util/Seguridad/verificar.php';
 require_once __DIR__ . '/../util/vigencia_accesos.php';
+require_once __DIR__ . '/../../../../util/Seguridad/estado_modulo.php';
+requerirModuloGlobal('OpenDoors', ($_POST['confirmar'] ?? '') !== '1');
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
