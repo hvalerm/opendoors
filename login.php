@@ -167,11 +167,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             transition: border-color .2s, box-shadow .2s;
         }
         input:focus { outline: none; border-color: #3a8fb7; box-shadow: 0 0 0 3px rgba(58, 143, 183, .2); }
+        #password { padding-right: 48px; }
         .toggle {
-            position: absolute; right: 12px; top: 33px;
+            position: absolute; right: 4px; bottom: 4px;
+            width: 36px; height: 36px;
+            display: grid; place-items: center;
             background: none; border: none; cursor: pointer;
-            color: #6b7a86; font-size: .8rem;
+            color: #6b7a86; border-radius: 6px;
         }
+        .toggle:focus-visible { outline: 2px solid #3a8fb7; outline-offset: 2px; }
+        .toggle[aria-pressed="false"] .ojo-tachado { display: none; }
         button.submit {
             width: 100%;
             padding: 13px;
@@ -225,7 +230,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="field">
                 <label for="password">Contraseña</label>
                 <input type="password" id="password" name="password" required autocomplete="current-password">
-                <button type="button" class="toggle" onclick="var p=document.getElementById('password');var h=p.type==='password';p.type=h?'text':'password';this.textContent=h?'Ocultar':'Mostrar';">Mostrar</button>
+                <button type="button" class="toggle" id="togglePassword" aria-label="Mostrar contraseña" aria-controls="password" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                        <path class="ojo-tachado" d="m3 3 18 18"/>
+                    </svg>
+                </button>
             </div>
             <label class="recordar">
                 <input type="checkbox" name="recordar" value="1" <?= isset($_POST['recordar']) ? 'checked' : '' ?>>
@@ -237,5 +248,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
          
         <footer>&copy; <?= date('Y') ?> SIM</footer>
     </main>
+    <script>
+        document.getElementById('togglePassword').addEventListener('click', function () {
+            const password = document.getElementById('password');
+            const mostrar = password.type === 'password';
+            password.type = mostrar ? 'text' : 'password';
+            this.setAttribute('aria-pressed', String(mostrar));
+            this.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        });
+    </script>
 </body>
 </html>
