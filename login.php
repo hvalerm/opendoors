@@ -67,24 +67,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!session_regenerate_id(true)) {
                     throw new RuntimeException('No se pudo renovar la sesión.');
                 }
-                if (isset($_POST['recordar'])) {
-                    $pdo->beginTransaction();
-                    $verificarCuenta = $pdo->prepare('SELECT pwd FROM cuentas WHERE idCuenta = ? AND habilitado = 1 FOR UPDATE');
-                    $verificarCuenta->execute([$row['id']]);
-                    $passwordActual = $verificarCuenta->fetchColumn();
-                    if ($passwordActual === false || !password_verify($password, $passwordActual)) {
-                        throw new DomainException('La cuenta o contraseña ha cambiado. Inicia sesión nuevamente.');
-                    }
-                    $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $row['id']),
-                        fn(array $empresa): bool => (bool) $empresa['empresa_habilitada'] && (bool) $empresa['cuenta_habilitada']));
-                    if (!$empresas) {
-                        throw new DomainException('La cuenta o sus empresas están deshabilitadas. Contacta al administrador.');
-                    }
-                    $selectorPersistente = crearSesionPersistente($pdo, (int) $row['id']);
-                    $pdo->commit();
-                    $_SESSION['sesion_persistente'] = $selectorPersistente;
-                    $row['id_empresa'] = $empresas[0]['id_empresa'];
+                $pdo->beginTransaction();
+                $verificarCuenta = $pdo->prepare('SELECT pwd, versionSesion FROM cuentas WHERE idCuenta = ? AND habilitado = 1 FOR UPDATE');
+                $verificarCuenta->execute([$row['id']]);
+                $cuentaActual = $verificarCuenta->fetch(PDO::FETCH_ASSOC);
+                if ($cuentaActual === false || !password_verify($password, $cuentaActual['pwd'])) {
+                    throw new DomainException('La cuenta o contraseña ha cambiado. Inicia sesión nuevamente.');
                 }
+                $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $row['id']),
+                    fn(array $empresa): bool => (bool) $empresa['empresa_habilitada'] && (bool) $empresa['cuenta_habilitada']));
+                if (!$empresas) {
+                    throw new DomainException('La cuenta o sus empresas están deshabilitadas. Contacta al administrador.');
+                }
+                if (isset($_POST['recordar'])) {
+                    $selectorPersistente = crearSesionPersistente($pdo, (int) $row['id']);
+                }
+                $pdo->commit();
+                if (isset($selectorPersistente)) {
+                    $_SESSION['sesion_persistente'] = $selectorPersistente;
+                }
+                $row['id_empresa'] = $empresas[0]['id_empresa'];
+                $_SESSION['version_sesion'] = (int) $cuentaActual['versionSesion'];
                 $_SESSION['usuario_id'] = $row['id'];
                 $_SESSION['empresa_id'] = $row['id_empresa'];
                 $_SESSION['nombre'] = $row['nombre'];

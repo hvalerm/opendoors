@@ -49,7 +49,7 @@ function restaurarSesionPersistente(PDO $pdo): bool
         return false;
     }
     $consulta = $pdo->prepare(
-        'SELECT s.*, c.nombreCuenta, c.correoCuenta, c.habilitado
+        'SELECT s.*, c.nombreCuenta, c.correoCuenta, c.habilitado, c.versionSesion
          FROM sesiones_persistentes s INNER JOIN cuentas c ON c.idCuenta = s.idCuenta
          WHERE s.selector = ?'
     );
@@ -107,6 +107,7 @@ function restaurarSesionPersistente(PDO $pdo): bool
     }
     $_SESSION = [
         'usuario_id' => $registro['idCuenta'],
+        'version_sesion' => (int) $registro['versionSesion'],
         'empresa_id' => $empresas[0]['id_empresa'],
         'nombre' => trim((string) $registro['nombreCuenta']) ?: $registro['correoCuenta'],
         'ultima_actividad' => time(),

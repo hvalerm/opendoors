@@ -177,6 +177,11 @@ require __DIR__ . "/util/Seguridad/verificar.php";
 iniciarSesionSegura();
 $_SESSION["ultima_actividad"] = time() - 1801;
 ');
+    file_put_contents($tmp . '/simular_sesion_anterior.php', '<?php
+require __DIR__ . "/util/Seguridad/verificar.php";
+iniciarSesionSegura();
+unset($_SESSION["version_sesion"]);
+');
     file_put_contents($tmp . '/recuperacion.php', '<?php
 require __DIR__ . "/util/Cuentas/recuperar_comun.php";
 recInicio("Recuperar", "Prueba");
@@ -199,7 +204,7 @@ recFin();
     $pdo->exec("UPDATE empresas SET licenciaExpira = '2000-01-01 00:00:00' WHERE idEmpresa = 5");
     $pdo->exec('UPDATE empresas SET habilitado = 0 WHERE idEmpresa = 6');
     $pdo->exec('CREATE TABLE cuentas (idCuenta INTEGER PRIMARY KEY AUTOINCREMENT, nombreCuenta TEXT,
-        correoCuenta TEXT, pwd TEXT, habilitado INTEGER DEFAULT 1)');
+        correoCuenta TEXT, pwd TEXT, habilitado INTEGER DEFAULT 1, versionSesion INTEGER NOT NULL DEFAULT 0)');
     $pdo->exec('CREATE TABLE sesiones_persistentes (selector TEXT PRIMARY KEY, validadorHash TEXT NOT NULL,
         anteriorHash TEXT, anteriorHasta INTEGER, idCuenta INTEGER NOT NULL, vence INTEGER NOT NULL, csrf TEXT NOT NULL)');
     $pdo->exec('CREATE TABLE recuperacion_password (idCuenta INTEGER PRIMARY KEY, verificado INTEGER, expira TEXT)');
@@ -2250,6 +2255,42 @@ PHP);
         comprobarStartup($request([], 'protegida.php')['status'] === 302,
             'El cambio de contrasena debe invalidar tambien las sesiones recordadas activas.');
     }
+
+    $credencialesRevocacion = ['usuario' => 'anfitrion@example.test', 'password' => 'OtraClaveSegura123!'];
+    $dispositivosRevocacion = [];
+    foreach ([false, true] as $recordar) {
+        $cookies = [];
+        $formulario = $request([], 'login');
+        $datosLogin = $credencialesRevocacion + ['csrf' => $csrf($formulario)];
+        if ($recordar) {
+            $datosLogin['recordar'] = '1';
+        }
+        comprobarStartup($request([], 'login', post: $datosLogin)['status'] === 302,
+            'Debe iniciar una sesión normal o recordada antes de revocarla.');
+        comprobarStartup($request([], 'protegida.php')['status'] === 200,
+            'La nueva sesión debe ser válida antes del cierre administrativo.');
+        $dispositivosRevocacion[] = $cookies;
+        if ($recordar) {
+            $dispositivosRevocacion[] = ['sim_recordar' => $cookies['sim_recordar']];
+        }
+    }
+    $pdo->beginTransaction();
+    $pdo->exec("UPDATE cuentas SET versionSesion = versionSesion + 1 WHERE idCuenta = $idCuentaExistente");
+    $pdo->exec("DELETE FROM sesiones_persistentes WHERE idCuenta = $idCuentaExistente");
+    $pdo->commit();
+    foreach ($dispositivosRevocacion as $dispositivo) {
+        $cookies = $dispositivo;
+        comprobarStartup($request([], 'protegida.php')['status'] === 302,
+            'El cierre administrativo debe rechazar sesiones normales, recordadas activas y restauración por cookie.');
+    }
+    $cookies = [];
+    $formulario = $request([], 'login');
+    comprobarStartup($request([], 'login', post: $credencialesRevocacion + ['csrf' => $csrf($formulario)])['status'] === 302
+        && $request([], 'protegida.php')['status'] === 200,
+        'Después del cierre debe poder iniciarse una nueva sesión con las mismas credenciales.');
+    $request([], 'simular_sesion_anterior.php');
+    comprobarStartup($request([], 'protegida.php')['status'] === 302,
+        'Una sesión anterior al despliegue, sin versión, debe exigir iniciar sesión nuevamente.');
 
     $pdo->exec('DROP TABLE intentos_login');
     $getSinControl = ['id' => cifrarStartup('11')];

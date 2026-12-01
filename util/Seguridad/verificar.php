@@ -123,6 +123,13 @@ function haySesionActiva(bool $registrarActividad = true): bool
     try {
         require_once __DIR__ . '/../BaseDatos/db.php';
         $pdo = getPDO();
+        $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ?');
+        $stmt->execute([(int) $_SESSION['usuario_id']]);
+        $versionActual = $stmt->fetchColumn();
+        $versionSesion = $_SESSION['version_sesion'] ?? null;
+        if ($versionActual === false || !is_int($versionSesion) || (string) $versionActual !== (string) $versionSesion) {
+            throw new DomainException('Las sesiones de esta cuenta fueron revocadas. Inicia sesión nuevamente.');
+        }
         if (!empty($_SESSION['sesion_persistente'])) {
             $stmt = $pdo->prepare('SELECT 1 FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence > ?');
             $stmt->execute([$_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora]);

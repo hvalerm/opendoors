@@ -421,6 +421,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($datos['ingreso'] === 'automatico') {
                     empresaVinculadaCuenta($pdo, $idCuenta, $idEmpresa);
+                    $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ?');
+                    $stmt->execute([$idCuenta]);
+                    $versionSesion = (int) $stmt->fetchColumn();
                 }
                 $pdo->commit();
             }
@@ -443,6 +446,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_regenerate_id(true);
             if ($datos['ingreso'] === 'automatico') {
                 $_SESSION['usuario_id'] = $idCuenta;
+                $_SESSION['version_sesion'] = $versionSesion;
                 $_SESSION['empresa_id'] = $idEmpresa;
                 $_SESSION['nombre'] = $nombreSesion;
                 $_SESSION['ultima_actividad'] = time();

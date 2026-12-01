@@ -1,0 +1,86 @@
+ACTUALIZACION: CIERRE ADMINISTRATIVO DE SESIONES POR EMPRESA
+
+OBJETIVO
+El panel ProgramaAdministradorDeSIM permite elegir una empresa y cerrar
+todas las sesiones de sus cuentas, solo despues de confirmar la accion.
+No basta con borrar sesiones_persistentes: las sesiones PHP normales
+tambien deben quedar invalidadas.
+
+CAMBIOS EN ESTE PROYECTO WEB
+- login.php: tanto el ingreso normal como el recordado bloquean la cuenta,
+  vuelven a validar credenciales y guardan cuentas.versionSesion como
+  $_SESSION['version_sesion']. El bloqueo coordina el login con la revocacion.
+- util\Seguridad\sesion_persistente.php: la restauracion de la cookie
+  tambien carga la version de sesion de la cuenta.
+- util\Seguridad\verificar.php: cada validacion compara la version guardada
+  con la actual. Si no coincide o falta, se rechaza la sesion y se exige
+  ingresar nuevamente. Si hay una credencial persistente, tambien se revoca.
+- Startup\configuracionInicial.php: el ingreso automatico captura la version
+  antes de confirmar la transaccion; se mantiene el ingreso manual.
+- migraciones\revocacion_sesiones.sql: agrega cuentas.versionSesion
+  INT UNSIGNED NOT NULL DEFAULT 0.
+- tests\startup.php: el esquema SQLite incluye la columna y se verifican
+  sesiones normales, recordadas, restauracion por cookie, reingreso posterior
+  y sesiones antiguas sin version.
+
+CAMBIOS EN EL PANEL ADMINISTRADOR
+- Negocio > Gestionar > Empresas > Cerrar sesiones permite seleccionar una
+  empresa con filtro por nombre o ID y confirmacion animada Aceptar/Cancelar.
+- Modulos\Negocio\Nucleo\util\cuentas.php incrementa la version de todas las
+  cuentas asociadas, elimina sus credenciales persistentes y registra una
+  entrada en logs_cuentas por cuenta, en la misma transaccion.
+- Se bloquean empresa, asociaciones y cuentas antes de aplicar el cierre.
+- La cancelacion no escribe; se conservan CSRF, firma y POST/redirect/GET.
+- El esquema de instalacion del administrador tambien incorpora la columna.
+- El acceso independiente Negocio > Gestionar > Cuentas > Cerrar sesiones
+  lista las cuentas de la empresa y permite Cerrar sesion solo a la cuenta
+  elegida, con boton rojo, confirmacion firmada y nueva validacion del vinculo.
+  Reutiliza el mismo helper con un idCuenta opcional; el cierre masivo de
+  Empresas conserva su comportamiento. No necesita otra migracion ni mas
+  cambios del validador web.
+
+ALCANCE
+- Se revocan las sesiones de la CUENTA, incluso las abiertas para otras
+  empresas a las que tambien pertenezca. El popup advierte este alcance.
+- El bloqueo se aplica en la siguiente solicitud que valide la sesion.
+  No puede borrar contenido ya visible ni detener solicitudes ya autorizadas.
+- No se modifican passwords, habilitado, licencias ni asociaciones.
+  La cuenta puede iniciar sesion nuevamente con sus credenciales actuales.
+- El administrador local usa una sesion independiente y no se cierra.
+- Una sesion anterior a este despliegue sin version_sesion requiere
+  autenticarse otra vez. No crear un valor por defecto en el validador:
+  permitiria adoptar la version nueva y eludir una revocacion.
+
+DESPLIEGUE NECESARIO
+1. Respaldar la BD empresas y coordinar el despliegue de ambos proyectos.
+2. Comprobar si cuentas.versionSesion ya existe. Si no existe, ejecutar
+   UNA SOLA VEZ migraciones\revocacion_sesiones.sql en la base empresas.
+   No ejecutar el SQL completo de instalacion sobre una BD existente.
+3. La cuenta SQL del administrador necesita UPDATE en cuentas,
+   DELETE en sesiones_persistentes e INSERT en logs_cuentas, ademas de lectura.
+4. Desplegar la validacion web y el panel juntos. Sin la columna, el acceso
+   falla explicitamente; no eliminar la comprobacion para ocultar el error.
+5. Si hay mas aplicaciones que autentican estas cuentas, adaptar tambien
+   sus validadores antes de afirmar que todas sus sesiones estan cubiertas.
+
+La migracion NO se ejecuto en ninguna base real. Las pruebas usan copias,
+SQLite y servidores HTTP locales temporales; no credenciales reales.
+
+VALIDACION
+- Panel: php Modulos\Negocio\tests\cerrarSesionesEmpresa.php
+  y php Modulos\Negocio\tests\cerrarSesionesCuenta.php,
+  ademas de php Modulos\Negocio\tests\cuentas.php.
+- Web: php tests\startup.php (SQLite/HTTP aislados; no requiere MySQL real).
+- Ejecutar php -l sobre los PHP modificados.
+
+RESULTADOS DE ESTA ACTUALIZACION
+- Sintaxis PHP correcta en todos los archivos modificados.
+- Suite web startup: OK, 865 comprobaciones.
+- Pruebas del panel de revocacion, listado de cuentas y confirmacion: OK.
+- Prueba conjunta en navegador con ambos proyectos copiados y SQLite:
+  cancelar conserva sesiones; aceptar rechaza la sesion normal y la
+  recordada de cuentas asociadas (incluida una compartida con otra empresa).
+  Una cuenta ajena conserva el acceso; recargar no repite la accion.
+- Solicitudes anonimas, CSRF incorrecto y confirmaciones manipuladas
+  se rechazan. Los errores de auditoria revierten toda la transaccion.
+- No se ha probado ni ejecutado la migracion sobre una base MySQL real.
