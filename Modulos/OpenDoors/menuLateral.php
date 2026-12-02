@@ -19,7 +19,7 @@ return static function (array $modulo, string $nombreWeb): array {
         'principal' => [$nombreWeb, $icono, [
             ['Dashboard', null, 'OpenDoors/Dashboard/resumen', 'dashboard', 'M3 3h8v10H3zm10 0h8v6h-8zM3 15h8v6H3zm10-4h8v10h-8z'],
             ['Lugares', $lugares, null, 'locales', $iconoLugares, 'Sin lugares',
-                !empty($modulo['multiempresa']) ? 'opendoors-lugares-' . $idEmpresa : 'opendoors-lugares'],
+                'opendoors-lugares-' . $idEmpresa],
             ['Accesos', [
                 ['Crear', null, 'OpenDoors/Accesos/SeleccionarLocalAcceso'], ['Listar (y editar)', null, 'OpenDoors/Accesos/listarAccesos', 'listar'], ['Habilitar/Deshabilitar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar', 'revocar'],
                 ['Eliminar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar', 'eliminar'],

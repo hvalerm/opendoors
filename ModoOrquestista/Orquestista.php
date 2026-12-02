@@ -33,9 +33,12 @@ try {
 
 // Menú: [título, icono, hijos]. Hijo: [título, hijos, página, clave, icono SVG, mensaje vacío, ID de lista].
 $menu = [];
-$itemsConfiguracion = [];
 $scriptsModulos = [];
 $definicionesModulos = [];
+$menusEmpresa = [];
+foreach ($empresas as $empresa) {
+    $menusEmpresa[(int) $empresa['id_empresa']] = ['principal' => [], 'configuracion' => []];
+}
 $noDisponibles = [];
 $deshabilitados = [];
 $telefonoSoporteModulo = null;
@@ -79,77 +82,64 @@ foreach ($modulos as $asignaciones) {
     $modulo = $asignaciones[0];
     $nombreModulo = $modulo['nombreModulo'];
     $claveModulo = 'modulo-' . (int) $modulo['idModulo'];
-    if (!$modulo['modulo_habilitado']) {
-        $deshabilitados[$claveModulo . '/deshabilitado'] = true;
-        $deshabilitados['configuracion/' . $claveModulo . '/deshabilitado'] = true;
-        $opciones = [['Módulo deshabilitado', null, null, 'deshabilitado']];
-        $definicionesModulos[] = [
-            'principal' => [$nombreModulo, $iconoModulo, $opciones, null, $claveModulo],
-            'configuracion' => [$nombreModulo, $opciones, null, $claveModulo, $iconoModulo],
-        ];
-        continue;
-    }
     $archivo = __DIR__ . '/../Modulos/' . $nombreModulo . '/menuLateral.php';
-    if ($nombreModulo === '.' || $nombreModulo === '..' || preg_match('~[\\\\/\x00-\x1f\x7f]~', $nombreModulo)
-        || !in_array($nombreModulo, $carpetasModulos, true) || !is_file($archivo)) {
-        error_log('Módulo habilitado sin menú disponible: ' . $nombreModulo);
-        $noDisponibles[$claveModulo] = true;
-        $noDisponibles['configuracion/' . $claveModulo] = true;
-        $grupos = [];
-        if ($multiempresa || !$modulo['vigente']) {
-            foreach ($asignaciones as $asignacion) {
-                $grupos[] = [$asignacion['nombreEmpresa'], [], null, 'empresa-' . (int) $asignacion['idEmpresa'], $iconoEmpresa,
-                    $asignacion['vigente'] ? 'Módulo no disponible.' : 'La licencia del módulo expiró.'];
-            }
-        }
-        $definicionesModulos[] = [
-            'principal' => [$nombreModulo, $iconoModulo, $grupos, null, $claveModulo],
-            'configuracion' => [$nombreModulo, $grupos ?: null, null, $claveModulo, $iconoModulo],
-        ];
-        continue;
-    }
+    $disponible = $nombreModulo !== '.' && $nombreModulo !== '..'
+        && !preg_match('~[\\\\/\x00-\x1f\x7f]~', $nombreModulo)
+        && in_array($nombreModulo, $carpetasModulos, true) && is_file($archivo);
+    $construirMenu = null;
     try {
-        $construirMenu = require $archivo;
-        if (!is_callable($construirMenu)) {
-            throw new UnexpectedValueException('El archivo de menú no devuelve una función.');
+        if ($modulo['modulo_habilitado'] && $disponible) {
+            $construirMenu = require $archivo;
+            if (!is_callable($construirMenu)) {
+                throw new UnexpectedValueException('El archivo de menú no devuelve una función.');
+            }
+        } elseif ($modulo['modulo_habilitado']) {
+            error_log('Módulo habilitado sin menú disponible: ' . $nombreModulo);
         }
-        $definicion = null;
-        $grupos = [];
-        $gruposConfiguracion = [];
         foreach ($asignaciones as $asignacion) {
             $idEmpresa = (int) $asignacion['idEmpresa'];
             $claveEmpresa = 'empresa-' . $idEmpresa;
-            if (!$asignacion['vigente']) {
-                $grupos[] = [$asignacion['nombreEmpresa'], [], null, $claveEmpresa, $iconoEmpresa, 'La licencia del módulo expiró.'];
-                $gruposConfiguracion[] = [$asignacion['nombreEmpresa'], [], null, $claveEmpresa, $iconoEmpresa, 'La licencia del módulo expiró.'];
-                continue;
+            if (!$modulo['modulo_habilitado']) {
+                $opciones = [['Módulo deshabilitado', null, null, 'deshabilitado']];
+                $principal = [$nombreModulo, $opciones, null, $claveModulo, $iconoModulo];
+                $configuracion = $principal;
+                $deshabilitados[$claveEmpresa . '/' . $claveModulo . '/deshabilitado'] = true;
+                $deshabilitados[$claveEmpresa . '/configuracion/' . $claveModulo . '/deshabilitado'] = true;
+                $definicion = ['principal' => [$nombreModulo, $iconoModulo, []]];
+            } elseif (!$asignacion['vigente']) {
+                $titulo = $nombreModulo === 'OpenDoors' ? $nombreWeb : $nombreModulo;
+                $principal = [$titulo, [], null, $claveModulo, $iconoModulo, 'La licencia del módulo expiró.'];
+                $configuracion = [$nombreModulo, [], null, $claveModulo, $iconoModulo, 'La licencia del módulo expiró.'];
+                $definicion = ['principal' => [$titulo, $iconoModulo, []]];
+            } elseif (!$disponible) {
+                $principal = [$nombreModulo, null, null, $claveModulo, $iconoModulo];
+                $configuracion = $principal;
+                $noDisponibles[$claveEmpresa . '/' . $claveModulo] = true;
+                $noDisponibles[$claveEmpresa . '/configuracion/' . $claveModulo] = true;
+                $definicion = ['principal' => [$nombreModulo, $iconoModulo, []]];
+            } else {
+                $asignacion['multiempresa'] = $multiempresa;
+                $definicion = $construirMenu($asignacion, $nombreWeb);
+                if (!is_array($definicion) || !isset($definicion['principal'], $definicion['configuracion'])) {
+                    throw new UnexpectedValueException('Definición de menú incompleta.');
+                }
+                $datosPrincipal = $definicion['principal'];
+                $principal = [$datosPrincipal[0], $datosPrincipal[2], $datosPrincipal[3] ?? null,
+                    $datosPrincipal[4] ?? slug($datosPrincipal[0]), $datosPrincipal[1]];
+                $configuracion = $definicion['configuracion'];
+                if (isset($definicion['script'])) {
+                    $scriptsModulos[$definicion['script']] = $definicion['script'];
+                }
             }
-            $asignacion['multiempresa'] = $multiempresa;
-            $actualDefinicion = $construirMenu($asignacion, $nombreWeb);
-            if (!is_array($actualDefinicion) || !isset($actualDefinicion['principal'], $actualDefinicion['configuracion'])) {
-                throw new UnexpectedValueException('Definición de menú incompleta.');
+            $prioridad = $definicion['prioridad'] ?? 1;
+            $menusEmpresa[$idEmpresa]['principal'][] = ['prioridad' => $prioridad,
+                'item' => paginasEmpresa([$principal], $idEmpresa)[0]];
+            $menusEmpresa[$idEmpresa]['configuracion'][] = ['prioridad' => $prioridad,
+                'item' => paginasEmpresa([$configuracion], $idEmpresa)[0]];
+            if (!isset($definicionesModulos[$claveModulo]) || isset($definicion['guia'])) {
+                $definicionesModulos[$claveModulo] = $definicion;
             }
-            $definicion ??= $actualDefinicion;
-            $principal = $actualDefinicion['principal'];
-            $configuracion = $actualDefinicion['configuracion'];
-            $opciones = $principal[2] ?: [[$principal[0], null, $principal[3] ?? null, 'principal']];
-            $opcionesConfiguracion = $configuracion[1] ?: [[$configuracion[0], null, $configuracion[2] ?? null, 'principal']];
-            $grupos[] = [$asignacion['nombreEmpresa'], paginasEmpresa($opciones, $idEmpresa), null, $claveEmpresa, $iconoEmpresa];
-            $gruposConfiguracion[] = [$asignacion['nombreEmpresa'], paginasEmpresa($opcionesConfiguracion, $idEmpresa), null, $claveEmpresa, $iconoEmpresa];
         }
-        if ($definicion === null) {
-            $definicion = [
-                'principal' => [$nombreModulo === 'OpenDoors' ? $nombreWeb : $nombreModulo, $iconoModulo, []],
-                'configuracion' => [$nombreModulo, [], null, strtolower($nombreModulo), $iconoModulo],
-            ];
-        }
-        if ($multiempresa || !$asignaciones[0]['vigente']) {
-            $definicion['principal'][2] = $grupos;
-            $definicion['principal'][3] = null;
-            $definicion['configuracion'][1] = $gruposConfiguracion;
-            $definicion['configuracion'][2] = null;
-        }
-        $definicionesModulos[] = $definicion;
     } catch (PDOException | UnexpectedValueException $e) {
         error_log('No se pudo cargar el módulo ' . $nombreModulo . ': ' . $e->getMessage());
         http_response_code(503);
@@ -157,14 +147,19 @@ foreach ($modulos as $asignaciones) {
     }
 }
 usort($definicionesModulos, fn(array $a, array $b): int => ($a['prioridad'] ?? 1) <=> ($b['prioridad'] ?? 1));
-foreach ($definicionesModulos as $definicion) {
-    $menu[] = $definicion['principal'];
-    $itemsConfiguracion[] = $definicion['configuracion'];
-    if (isset($definicion['script'])) {
-        $scriptsModulos[] = $definicion['script'];
+$iconoConfiguracion = 'M3 5h4V3h2v2h12v2H9v2H7V7H3zM3 11h12V9h2v2h4v2h-4v2h-2v-2H3zM3 17h6v-2h2v2h10v2H11v2H9v-2H3z';
+foreach ($empresas as $empresa) {
+    $idEmpresa = (int) $empresa['id_empresa'];
+    $principal = $menusEmpresa[$idEmpresa]['principal'];
+    $configuracion = $menusEmpresa[$idEmpresa]['configuracion'];
+    usort($principal, fn(array $a, array $b): int => $a['prioridad'] <=> $b['prioridad']);
+    usort($configuracion, fn(array $a, array $b): int => $a['prioridad'] <=> $b['prioridad']);
+    $hijos = array_column($principal, 'item');
+    if ($configuracion) {
+        $hijos[] = ['Configuración', array_column($configuracion, 'item'), null, 'configuracion', $iconoConfiguracion];
     }
+    $menu[] = [$empresa['nombre_empresa'], $iconoEmpresa, $hijos, null, 'empresa-' . $idEmpresa];
 }
-$menu[] = ['Configuración', 'M3 5h4V3h2v2h12v2H9v2H7V7H3zM3 11h12V9h2v2h4v2h-4v2h-2v-2H3zM3 17h6v-2h2v2h10v2H11v2H9v-2H3z', $itemsConfiguracion, null, 'configuracion'];
 $menu[] = ['Soporte', 'M12 2a10 10 0 0 0-10 10v6h6v-8H4a8 8 0 0 1 16 0h-4v8h4a4 4 0 0 1-4 4h-4v2h4a6 6 0 0 0 6-6v-6A10 10 0 0 0 12 2z', [
     ['Contacto'], ['Enviar Correo'],
 ]];
@@ -220,12 +215,12 @@ function renderItems(array $items, string $prefix, array $labels, int $depth, ar
 }
 
 $navHtml = '';
-$abrirModuloInicial = count($empresas) === 1 && count($definicionesModulos) === 1 && $actual === '';
+$abrirEmpresaInicial = count($empresas) === 1 && $actual === '';
 foreach ($menu as $indice => $entrada) {
     [$titulo, $icono, $hijos] = $entrada;
     $pagina = $entrada[3] ?? null;
     $clave = $entrada[4] ?? slug($titulo);
-    if (!$hijos && $clave !== 'configuracion') {
+    if (!$hijos && !str_starts_with($clave, 'empresa-')) {
         // Menú de acceso directo, sin submenús
         $validas[$clave] = [$titulo];
         if (!empty($pagina)) {
@@ -236,8 +231,8 @@ foreach ($menu as $indice => $entrada) {
             . '<span class="label">' . $h($titulo) . '</span></a></div>';
         continue;
     }
-    $abierto = str_starts_with($actual, $clave . '/') || ($abrirModuloInicial && $indice === 0);
-    $independiente = in_array($clave, ['configuracion', 'soporte'], true) ? ' data-acordeon-independiente' : '';
+    $abierto = str_starts_with($actual, $clave . '/') || ($abrirEmpresaInicial && $indice === 0);
+    $independiente = $clave === 'soporte' ? ' data-acordeon-independiente' : '';
     $navHtml .= '<div class="group' . ($abierto ? ' open' : '') . '"' . $independiente . '><button type="button" class="item-btn" aria-expanded="' . ($abierto ? 'true' : 'false') . '">'
         . '<svg class="ico" viewBox="0 0 24 24" fill-rule="evenodd"><path d="' . $h($icono) . '"/></svg>'
         . '<span class="label">' . $h($titulo) . '</span>'
@@ -249,6 +244,16 @@ foreach ($menu as $indice => $entrada) {
 
 $validas['configuracion-cuenta'] = ['Configuración de cuenta'];
 if (!isset($validas[$actual])) {
+    $seccionAnterior = null;
+    if (!$multiempresa && count($empresas) === 1) {
+        $seccionAnterior = 'empresa-' . (int) $empresas[0]['id_empresa'] . '/' . $actual;
+    } elseif (preg_match('~^(configuracion/)?([^/]+)/empresa-([1-9][0-9]*)(/.*)?$~', $actual, $partes)) {
+        $seccionAnterior = 'empresa-' . $partes[3] . '/' . $partes[1] . $partes[2] . ($partes[4] ?? '');
+    }
+    if ($seccionAnterior !== null && isset($validas[$seccionAnterior])) {
+        header('Location: ?seccion=' . rawurlencode($seccionAnterior));
+        exit;
+    }
     $actual = '';
 }
 ?>
@@ -397,7 +402,7 @@ if (!isset($validas[$actual])) {
                                 <li><b><?= $h($moduloGuia['principal'][0]) ?></b></li>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <li>⚙️ <b>Configuración</b> — <span>Despliega los módulos asignados a tu empresa en el menú lateral.</span></li>
+                        <li>⚙️ <b>Configuración</b> — <span>Administra los módulos dentro de cada empresa.</span></li>
                         <li>🎧 <b>Soporte</b> — <span>Estamos aquí para ayudarte.</span>
                             <ul>
                                 <li><b>Contacto</b> — <span>Encuentra cómo comunicarte con nosotros.</span></li>

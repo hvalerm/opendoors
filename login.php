@@ -14,7 +14,9 @@ if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
 
-$error = isset($_GET['expirada']) ? 'Tu sesión expiró. Inicia sesión nuevamente.' : '';
+$error = isset($_GET['expirada']) || !empty($_SESSION['sesion_expirada'])
+    ? 'Tu sesión expiró. Inicia sesión nuevamente.' : '';
+unset($_SESSION['sesion_expirada']);
 $usuario = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

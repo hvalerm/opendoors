@@ -15,7 +15,7 @@ window.addEventListener('message', function (evento) {
         var enlace = document.createElement('a');
         var etiqueta = document.createElement('span');
         enlace.href = '?seccion=' + lista.dataset.listaModulo + '/local-' + local.id;
-        enlace.style.setProperty('--d', lista.dataset.listaId === 'opendoors-lugares' ? '2' : '3');
+        enlace.style.setProperty('--d', '3');
         etiqueta.className = 'label';
         etiqueta.textContent = local.nombre;
         enlace.append(etiqueta);

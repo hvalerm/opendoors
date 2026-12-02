@@ -113,11 +113,11 @@ try {
     comprobar(!$pdo->query("SHOW TABLES LIKE 'locales'")->fetchColumn()
         && !$puertas->query("SHOW TABLES LIKE 'cuentas'")->fetchColumn(),
         'Las tablas de cada modulo no estan aisladas.');
-    $pdo->exec("INSERT INTO empresas (nombreEmpresa, duenoEmpresa, licenciaExpira, habilitado) VALUES
-        ('EmpresaAlpha', 'Pruebas', DATE_ADD(NOW(), INTERVAL 7 DAY), 1),
-        ('EmpresaBeta', 'Pruebas', DATE_ADD(NOW(), INTERVAL 7 DAY), 1),
-        ('EmpresaInactiva', 'Pruebas', DATE_ADD(NOW(), INTERVAL 7 DAY), 0),
-        ('EmpresaVencida', 'Pruebas', DATE_SUB(NOW(), INTERVAL 1 DAY), 1)");
+    $pdo->exec("INSERT INTO empresas (nombreEmpresa, duenoEmpresa, habilitado) VALUES
+        ('EmpresaAlpha', 'Pruebas', 1),
+        ('EmpresaBeta', 'Pruebas', 1),
+        ('EmpresaInactiva', 'Pruebas', 0),
+        ('EmpresaCuatro', 'Pruebas', 1)");
     $insert = $pdo->prepare('INSERT INTO cuentas (correoCuenta, nombreCuenta, pwd, habilitado) VALUES (?, ?, ?, ?)');
     foreach (range(1, 8) as $id) {
         $insert->execute(["cuenta$id@example.test", "Cuenta$id", password_hash('Prueba12345', PASSWORD_DEFAULT), $id === 5 ? 0 : 1]);
@@ -264,7 +264,7 @@ try {
     $r = $login(5);
     comprobar($r['status'] === 200 && str_contains($r['body'], 'incorrectos'), 'Permite la cuenta deshabilitada.');
     comprobar(str_contains($login(6)['body'], 'deshabilitada'), 'Permite la empresa deshabilitada.');
-    comprobar($login(7)['location'] === 'ModoOrquestista/Orquestista', 'La licencia de empresa no debe bloquear el ingreso.');
+    comprobar($login(7)['location'] === 'ModoOrquestista/Orquestista', 'No permite el ingreso de una empresa habilitada.');
     comprobar($login(8)['location'] === 'ModoOrquestista/Orquestista'
         && str_contains($request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['body'], 'LocalAlpha'),
         'Se confunde el ID de cuenta con el ID de empresa.');

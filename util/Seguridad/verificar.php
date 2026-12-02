@@ -4,7 +4,7 @@
 
 const SESION_INACTIVIDAD_MAX = 1800; // 30 minutos
 require_once __DIR__ . '/../Configuracion/DatosWeb.php';
-define('URL_LOGIN', $urlLogin);
+define('URL_BASE', $urlBase);
 require_once __DIR__ . '/seguridad.php';
 require_once __DIR__ . '/sesion_persistente.php';
 
@@ -190,7 +190,9 @@ function haySesionActiva(bool $registrarActividad = true): bool
 function requerirSesion(): void
 {
     if (!haySesionActiva()) {
-        header('Location: ' . URL_LOGIN . '?expirada=1');
+        iniciarSesionSegura();
+        $_SESSION['sesion_expirada'] = true;
+        header('Location: ' . URL_BASE . '/');
         exit;
     }
 }

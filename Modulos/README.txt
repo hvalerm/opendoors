@@ -9,9 +9,11 @@ Cada carpeta contiene menuLateral.php, Nucleo y Configuracion.
 Cada modulo tiene Nucleo\util\db.php para configurar su propia base de
 datos. GESTALO tiene la conexion preparada, sin paginas funcionales aun.
 
-El inicio de sesion no depende de la licencia de la empresa. Orquestista
-muestra los modulos habilitados de las empresas habilitadas vinculadas a la
-cuenta. Para cuentas multempresa, cada modulo agrupa sus opciones por empresa;
+La tabla empresas no necesita licenciaExpira. El inicio de sesion no depende
+de licencias; la vigencia se comprueba por empresa y modulo. Orquestista
+muestra primero las empresas habilitadas vinculadas a la cuenta y, dentro de
+cada una, sus modulos y su configuracion. Una empresa sin modulos asignados
+muestra un aviso;
 solo se muestran empresas cuyo vinculo empresas_cuentas.habilitado = 1.
 Una cuenta habilitada sin ningun vinculo puede iniciar sesion y ver el panel
 sin empresas ni modulos. Si existen vinculos pero ninguno esta habilitado
@@ -72,7 +74,8 @@ Las implementaciones comunes estan agrupadas en util\BaseDatos, Correo,
 Configuracion, Cuentas, Seguridad y Soporte. La configuracion de
 la URL publica se configura mediante la variable de entorno obligatoria
 URL_BASE, por ejemplo https://opendoors.onrender.com o
-http://localhost/OpenDoors_V2. util\Configuracion\DatosWeb.php construye
+http://localhost/OpenDoors_V2. Debe incluir http:// o https://, sin
+credenciales, parametros ni fragmento. util\Configuracion\DatosWeb.php construye
 las rutas a partir de ella y elimina la barra final. Las conexiones
 de empresas, OpenDoors y GESTALO usan UTC (+00:00). Las fechas existentes deben
 adaptarse antes de utilizar esta configuracion; no se convierten solas.

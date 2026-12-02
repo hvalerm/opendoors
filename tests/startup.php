@@ -47,12 +47,24 @@ try {
             && $errorConfiguracion->getMessage() === 'Falta la variable de entorno URL_BASE.',
             'Debe indicar que falta URL_BASE.');
     }
+    foreach (['puertas.example.test/instalacion', 'ftp://puertas.example.test', 'https://puertas.example.test/?a=1'] as $urlInvalida) {
+        putenv('URL_BASE=' . $urlInvalida);
+        $errorConfiguracion = null;
+        try {
+            require $root . '/util/Configuracion/DatosWeb.php';
+        } catch (RuntimeException $error) {
+            $errorConfiguracion = $error;
+        }
+        comprobarStartup($errorConfiguracion !== null
+            && str_contains($errorConfiguracion->getMessage(), 'URL_BASE debe ser una URL absoluta'),
+            'Debe rechazar una URL base relativa o incompatible.');
+    }
     putenv('URL_BASE=https://puertas.example.test/instalacion/');
     require $root . '/util/Configuracion/DatosWeb.php';
     comprobarStartup($urlBase === 'https://puertas.example.test/instalacion'
         && $urlLogin === 'https://puertas.example.test/instalacion/login',
         'La URL base de entorno debe conservar la ruta y eliminar la barra final.');
-    foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
+    foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'index.php', 'licencia_expirada.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
         'util/Seguridad/enc.php', 'util/Seguridad/verificar.php', 'util/Seguridad/seguridad.php', 'util/Seguridad/modulos.php', 'util/Seguridad/intentos_login.php',
         'util/Seguridad/sesion_persistente.php',
         'util/Seguridad/estado_modulo.php',
@@ -190,6 +202,11 @@ require __DIR__ . "/util/Seguridad/verificar.php";
 iniciarSesionSegura();
 $_SESSION["ultima_actividad"] = time() - 1801;
 ');
+    file_put_contents($tmp . '/simular_licencia_anterior.php', '<?php
+require __DIR__ . "/util/Seguridad/verificar.php";
+iniciarSesionSegura();
+$_SESSION["licencia_expirada"] = ["empresa" => "Empresa", "fecha" => "2000-01-01"];
+');
     file_put_contents($tmp . '/simular_sesion_anterior.php', '<?php
 require __DIR__ . "/util/Seguridad/verificar.php";
 iniciarSesionSegura();
@@ -205,16 +222,14 @@ recFin();
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON');
     $pdo->exec('CREATE TABLE empresas (idEmpresa INTEGER PRIMARY KEY, nombreEmpresa TEXT,
-        duenoEmpresa TEXT, telefonoContacto TEXT, inicio INTEGER, habilitado INTEGER DEFAULT 1,
-        licenciaExpira TEXT DEFAULT "2099-12-31 00:00:00")');
+        duenoEmpresa TEXT, telefonoContacto TEXT, inicio INTEGER, habilitado INTEGER DEFAULT 1)');
     $pdo->exec("INSERT INTO empresas (idEmpresa, nombreEmpresa, duenoEmpresa, telefonoContacto, inicio) VALUES
         (1, '<Empresa & nueva>', '<Dueno & cliente>', '+51000000000', 1),
         (2, 'Configurada', 'Dueno', '+51000000000', 0),
         (3, 'Automatica', 'Dueno', '+51000000000', 1),
         (4, 'Fallo', 'Dueno', '+51000000000', 1),
-        (5, 'Vencida', 'Dueno', '+51000000000', 1),
+        (5, 'Empresa cinco', 'Dueno', '+51000000000', 1),
         (6, 'Deshabilitada', 'Dueno', '+51000000000', 1)");
-    $pdo->exec("UPDATE empresas SET licenciaExpira = '2000-01-01 00:00:00' WHERE idEmpresa = 5");
     $pdo->exec('UPDATE empresas SET habilitado = 0 WHERE idEmpresa = 6');
     $pdo->exec('CREATE TABLE cuentas (idCuenta INTEGER PRIMARY KEY AUTOINCREMENT, nombreCuenta TEXT,
         correoCuenta TEXT, pwd TEXT, habilitado INTEGER DEFAULT 1, versionSesion INTEGER NOT NULL DEFAULT 0)');
@@ -324,8 +339,17 @@ recFin();
     ];
     $response = $request([], 'protegida.php');
     comprobarStartup($response['status'] === 302
-        && $response['location'] === 'https://puertas.example.test/instalacion/login?expirada=1',
-        'El inicio de sesion no usa la URL base configurada.');
+        && $response['location'] === 'https://puertas.example.test/instalacion/',
+        'Una sesion no activa debe redirigir a la URL base configurada.');
+    comprobarStartup($request([], 'index.php')['location'] === 'login',
+        'La pagina inicial debe dirigir al inicio de sesion.');
+    comprobarStartup(str_contains($request([], 'login')['body'], 'Tu sesión expiró. Inicia sesión nuevamente.')
+        && !str_contains($request([], 'login')['body'], 'Tu sesión expiró. Inicia sesión nuevamente.'),
+        'El aviso de sesion expirada debe mostrarse una sola vez.');
+    $request([], 'simular_licencia_anterior.php');
+    $licenciaAnterior = $request([], 'licencia_expirada.php');
+    comprobarStartup($licenciaAnterior['status'] === 302 && $licenciaAnterior['location'] === 'login',
+        'Una licencia de empresa guardada en una sesion anterior no debe bloquear el ingreso.');
     $sinDispositivo = $request([], 'accesoPuerta.php', '', ['accion' => 'validar', 'token' => 'TokenPrueba']);
     comprobarStartup((json_decode($sinDispositivo['body'], true)['valido'] ?? true) === false
         && $request([], 'ApiSystem/ordenDeApertura_porLinkAcceso', post: ['token' => 'TokenPrueba'])['status'] === 409
@@ -800,7 +824,7 @@ recFin();
     $idsVigencia = $pdo->query("SELECT token, idAcceso FROM accesos WHERE token IN ('VigenciaActual', 'VigenciaFutura')")->fetchAll(PDO::FETCH_KEY_PAIR);
     $pdo->exec("INSERT INTO soporte VALUES (1, '+51987654321')");
     $pdo->exec('UPDATE modulos SET habilitado = 0 WHERE idModulo = 1');
-    foreach (['modulo-1/deshabilitado', 'configuracion/modulo-1/deshabilitado'] as $seccionBloqueada) {
+    foreach (['empresa-3/modulo-1/deshabilitado', 'empresa-3/configuracion/modulo-1/deshabilitado'] as $seccionBloqueada) {
         $bloqueado = $request(['seccion' => $seccionBloqueada], 'ModoOrquestista/Orquestista');
         comprobarStartup($bloqueado['status'] === 200
             && str_contains($bloqueado['body'], 'El módulo ha sido deshabilitado y no se puede usar.')
@@ -842,7 +866,7 @@ recFin();
         'El contacto de WhatsApp de soporte no está disponible'),
         'Debe informar si falta el teléfono de soporte, sin inventar un enlace.');
     $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = '2000-01-01' WHERE idEmpresa = 3 AND idModulo = 1");
-    $bloqueado = $request(['seccion' => 'modulo-1/deshabilitado'], 'ModoOrquestista/Orquestista');
+    $bloqueado = $request(['seccion' => 'empresa-3/modulo-1/deshabilitado'], 'ModoOrquestista/Orquestista');
     comprobarStartup(str_contains($bloqueado['body'], 'El módulo ha sido deshabilitado y no se puede usar.')
         && !str_contains($bloqueado['body'], 'La licencia del módulo expiró.'),
         'La deshabilitación global debe tener prioridad sobre una licencia vencida.');
@@ -858,8 +882,19 @@ recFin();
         && (json_decode($request([], 'accesoPuerta', post: ['accion' => 'validar', 'token' => 'VigenciaActual'])['body'], true)['valido'] ?? false),
         'Rehabilitar el módulo debe restablecer el acceso sin reiniciar sesión.');
     $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = datetime('now', '-1 day') WHERE idEmpresa = 3 AND idModulo = 1");
+    $cookiesConModuloVencido = $cookies;
+    $cookies = [];
+    $loginModuloVencido = $request([], 'login', post: [
+        'usuario' => 'automatico@example.test', 'password' => 'ClaveSegura123!',
+        'csrf' => $csrf($request([], 'login')),
+    ]);
+    comprobarStartup($loginModuloVencido['location'] === 'ModoOrquestista/Orquestista'
+        && $request([], 'ModoOrquestista/Orquestista')['status'] === 200
+        && $request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 403,
+        'Una licencia de modulo vencida no debe impedir el inicio de sesion, pero si su panel.');
+    $cookies = $cookiesConModuloVencido;
     comprobarStartup($request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 403
-        && !str_contains($request([], 'ModoOrquestista/Orquestista')['body'], 'puertas-prueba/dashboard')
+        && !str_contains($request([], 'ModoOrquestista/Orquestista')['body'], 'empresa-3/puertas-prueba/dashboard')
         && str_contains($request([], 'ModoOrquestista/Orquestista')['body'], 'La licencia del módulo expiró.')
         && (json_decode($request([], 'accesoPuerta', post: ['accion' => 'validar', 'token' => 'VigenciaActual'])['body'], true)['valido'] ?? false),
         'La licencia vencida debe bloquear el panel sin bloquear accesos públicos.');
@@ -1144,15 +1179,9 @@ recFin();
         && !str_contains($response['body'], '<span class="label">GESTALO</span>')
         && str_contains($response['body'], '<span class="label">Soporte</span>'),
         'Muestra modulos de otra empresa o esconde soporte sin modulos asignados.');
-    $configuracion = strpos($response['body'], '<span class="label">Configuración</span>');
-    $soporte = strpos($response['body'], '<span class="label">Soporte</span>');
-    comprobarStartup($configuracion !== false && $soporte !== false && $configuracion < $soporte,
-        'Configuración no aparece en el menú lateral antes de Soporte.');
-    foreach (['Configuración', 'Soporte'] as $tituloIndependiente) {
-        comprobarStartup(preg_match('~<div class="group(?: open)?" data-acordeon-independiente>'
-            . '<button[^>]*>(?:(?!</button>).)*<span class="label">' . $tituloIndependiente . '</span>~s', $response['body']) === 1,
-            $tituloIndependiente . ' debe ser independiente de los demás menús.');
-    }
+    comprobarStartup(preg_match('~<div class="group(?: open)?" data-acordeon-independiente>'
+        . '<button[^>]*>(?:(?!</button>).)*<span class="label">Soporte</span>~s', $response['body']) === 1,
+        'Soporte debe ser independiente de los menús de empresas.');
     $config = strpos($response['body'], 'href="?seccion=configuracion-cuenta"');
     $logout = strpos($response['body'], 'action="../logout"');
     comprobarStartup($config !== false && $logout !== false && $config < $logout,
@@ -1163,21 +1192,22 @@ recFin();
         && str_contains($response['body'], '<h2>Configuración de cuenta</h2>'),
         'El enlace no abre la seccion de configuracion de cuenta.');
     $sinModulos = $request([], $panel);
-    comprobarStartup(preg_match('~<button[^>]*aria-expanded="false"[^>]*>(?:(?!</button>).)*<span class="label">Configuración</span>(?:(?!</button>).)*</button>\s*<div class="sub"><ul><li class="sub-vacio">No hay módulos asignados a esta empresa\.~s', $sinModulos['body']) === 1
-        && !str_contains($sinModulos['body'], 'href="?seccion=configuracion"'),
-        'Configuración debe desplegarse sin navegar incluso cuando no hay módulos.');
-    $response = $request(['seccion' => 'configuracion/gestalo/locales'], $panel);
+    comprobarStartup(preg_match('~<button[^>]*aria-expanded="true"[^>]*>(?:(?!</button>).)*<span class="label">Empresa actualizada</span>(?:(?!</button>).)*</button>\s*<div class="sub"><ul><li class="sub-vacio">No hay módulos asignados a esta empresa\.~s', $sinModulos['body']) === 1
+        && !str_contains($sinModulos['body'], '<span class="label">Configuración</span>'),
+        'Una empresa sin módulos debe mostrar el aviso dentro de su menú.');
+    $response = $request(['seccion' => 'empresa-3/configuracion/gestalo/locales'], $panel);
     comprobarStartup(!str_contains($response['body'], '<h2>Configuración › GESTALO › Lugares</h2>'),
         'Abre la configuración de Locales sin tener GESTALO asignado.');
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 1, 1)');
     $unModulo = $request([], $panel);
     comprobarStartup(preg_match('~<div class="group open"><button type="button" class="item-btn" aria-expanded="true">'
-        . '(?:(?!</button>).)*<span class="label">Puertas &amp; &lt;Prueba&gt;</span>~s', $unModulo['body']) === 1,
-        'El único módulo de una cuenta con una empresa debe abrirse en la pantalla inicial.');
+        . '(?:(?!</button>).)*<span class="label">Empresa actualizada</span>~s', $unModulo['body']) === 1
+        && str_contains($unModulo['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>'),
+        'La empresa única debe abrirse y mostrar su módulo en la pantalla inicial.');
     $otraSeccion = $request(['seccion' => 'configuracion-cuenta'], $panel);
     comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn" aria-expanded="false">'
-        . '(?:(?!</button>).)*<span class="label">Puertas &amp; &lt;Prueba&gt;</span>~s', $otraSeccion['body']) === 1,
-        'El módulo no debe abrirse automáticamente al navegar a otra sección.');
+        . '(?:(?!</button>).)*<span class="label">Empresa actualizada</span>~s', $otraSeccion['body']) === 1,
+        'La empresa no debe abrirse automáticamente al navegar a otra sección.');
     $pdo->exec('DELETE FROM empresas_modulos WHERE idEmpresa = 3 AND idModulo = 1');
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 1, 0), (3, 2, 1), (3, 3, 1)');
     $response = $request([], $panel);
@@ -1186,16 +1216,16 @@ recFin();
         && !str_contains($response['body'], '<span class="label">OpenDoors</span>')
         && !str_contains($response['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>'),
         'No muestra exclusivamente los modulos habilitados o no escapa sus nombres.');
-    $response = $request(['seccion' => 'modulo-2'], $panel);
-    comprobarStartup(str_contains($response['body'], '<strong>GESTALO</strong>')
-        && str_contains($response['body'], '<h2>GESTALO</h2>')
+    $response = $request(['seccion' => 'empresa-3/modulo-2'], $panel);
+    comprobarStartup(str_contains($response['body'], '<strong>Empresa actualizada › GESTALO</strong>')
+        && str_contains($response['body'], '<h2>Empresa actualizada › GESTALO</h2>')
         && str_contains($response['body'], 'Sección en construcción.'),
         'El modulo sin pagina no muestra su seccion en construccion.');
-    $response = $request(['seccion' => 'puertas-prueba/dashboard'], $panel);
+    $response = $request(['seccion' => 'empresa-3/puertas-prueba/dashboard'], $panel);
     comprobarStartup(!str_contains($response['body'], '<iframe')
         && str_contains($response['body'], '<strong>Administrar Alojamiento</strong>'),
         'Muestra una seccion del menu OpenDoors sin el modulo asignado.');
-    $sinCarpeta = $request(['seccion' => 'modulo-3'], $panel);
+    $sinCarpeta = $request(['seccion' => 'empresa-3/modulo-3'], $panel);
     comprobarStartup(str_contains($sinCarpeta['body'], 'Módulo no disponible.'),
         'Un módulo habilitado sin carpeta debe mostrarse como no disponible.');
     mkdir($tmp . '/Modulos/ModuloPrueba/Nucleo', 0777, true);
@@ -1209,9 +1239,9 @@ PHP);
     file_put_contents($tmp . '/Modulos/ModuloPrueba/Nucleo/pagina.php', '<?php echo "Modulo funcional";');
     $pdo->exec("INSERT INTO modulos (idModulo, nombreModulo) VALUES (4, 'ModuloPrueba')");
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 4, 1)');
-    $response = $request(['seccion' => 'modulo-prueba/prueba'], $panel);
-    comprobarStartup(str_contains($response['body'], 'src="../Modulos/ModuloPrueba/Nucleo/pagina.php?embed=1"')
-        && str_contains($response['body'], 'configuracion/modulo-prueba/ajustes')
+    $response = $request(['seccion' => 'empresa-3/modulo-prueba/prueba'], $panel);
+    comprobarStartup(str_contains($response['body'], 'src="../Modulos/ModuloPrueba/Nucleo/pagina.php?empresa=3&amp;embed=1"')
+        && str_contains($response['body'], 'empresa-3/configuracion/modulo-prueba/ajustes')
         && $request([], 'Modulos/ModuloPrueba/Nucleo/pagina.php')['body'] === 'Modulo funcional',
         'Un módulo nuevo habilitado no carga sus menús y página sin cambios en Orquestista.');
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 0 WHERE idEmpresa = 3 AND idModulo = 4');
@@ -1219,7 +1249,7 @@ PHP);
         'Un módulo deshabilitado aparece en el menú.');
     $pdo->exec("UPDATE modulos SET nombreModulo = 'moduloprueba' WHERE idModulo = 4");
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 1 WHERE idEmpresa = 3 AND idModulo = 4');
-    $response = $request(['seccion' => 'modulo-4'], $panel);
+    $response = $request(['seccion' => 'empresa-3/modulo-4'], $panel);
     comprobarStartup(str_contains($response['body'], 'Módulo no disponible.')
         && !str_contains($response['body'], 'modulo-prueba/prueba'),
         'La carpeta del módulo debe coincidir exactamente, incluidas mayúsculas.');
@@ -1233,7 +1263,7 @@ PHP);
         && $request([], 'composer.json')['status'] === 403
         && $request([], 'composer.lock')['status'] === 403,
         'Las dependencias y sus manifiestos no deben publicarse por HTTP.');
-    $response = $request(['seccion' => 'configuracion/opendoors/locales'], $panel);
+    $response = $request(['seccion' => 'empresa-3/configuracion/opendoors/locales'], $panel);
     $listaConfig = 'ModoOrquestista/Configuracion/OpenDoors/locales.php';
     $editarConfig = 'ModoOrquestista/Configuracion/OpenDoors/configuracionLocal.php';
     comprobarStartup(!str_contains($response['body'], 'Configuracion/OpenDoors/locales.php?embed=1')
@@ -1243,17 +1273,17 @@ PHP);
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 1 WHERE idEmpresa = 3 AND idModulo = 1');
     $pdo->exec("UPDATE modulos SET nombreModulo = 'opendoors' WHERE idModulo = 1");
     comprobarStartup($request([], $listaConfig)['status'] === 403
-        && str_contains($request(['seccion' => 'modulo-1'], $panel)['body'], 'Módulo no disponible.'),
+        && str_contains($request(['seccion' => 'empresa-3/modulo-1'], $panel)['body'], 'Módulo no disponible.'),
         'La configuración y el menú deben respetar las mayúsculas del nombre del módulo.');
     $pdo->exec("UPDATE modulos SET nombreModulo = 'OpenDoors' WHERE idModulo = 1");
     $response = $request([], $panel);
-    comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn" aria-expanded="false">'
+    comprobarStartup(preg_match('~<li class="group"><button type="button" class="item-btn" [^>]*aria-expanded="false">'
         . '(?:(?!</button>).)*<span class="label">Puertas &amp; &lt;Prueba&gt;</span>~s', $response['body']) === 1,
-        'Con varios módulos el menú no debe abrirse automáticamente.');
+        'Los módulos de la empresa no deben abrirse automáticamente.');
     comprobarStartup(str_contains($response['body'], '<path d="M3 10h18v11H3zm2-6h14v4H5zm4 9h6v8H9z"/></svg><span class="label">Lugares</span>')
         && str_contains($response['body'], '<b>Lugares</b>')
         && str_contains($response['body'], '<script src="../Modulos/OpenDoors/menuLateral.js"></script>')
-        && str_contains($request([], 'Modulos/OpenDoors/menuLateral.js')['body'], 'data-lista-id="opendoors-lugares"'),
+        && str_contains($response['body'], 'data-lista-id="opendoors-lugares-3"'),
         'El menú principal debe mostrar Lugares con su icono original.');
     preg_match('~<span class="label">Configuración</span>(.*?)<span class="label">Soporte</span>~s', $response['body'], $bloque);
     $submenu = $bloque[1] ?? '';
@@ -1267,18 +1297,22 @@ PHP);
         'OpenDoors debe usar el mismo icono SVG en el menú principal y en Configuración.');
     foreach (['OpenDoors' => 'opendoors', 'GESTALO' => 'gestalo'] as $nombre => $clave) {
         comprobarStartup(preg_match('~<button[^>]*aria-expanded="false"[^>]*><svg class="ico"[^>]*><path d="[^"]+"/></svg><span class="label">' . $nombre
-            . '</span>(?:(?!</button>).)*</button><div class="sub"><ul><li><a href="\?seccion=configuracion/' . $clave
+            . '</span>(?:(?!</button>).)*</button><div class="sub"><ul><li><a href="\?seccion=empresa-3/configuracion/' . $clave
             . '/locales"[^>]*><svg class="ico"[^>]*><path d="M3 10h18v11H3zm2-6h14v4H5zm4 9h6v8H9z"/></svg><span class="label">Lugares</span>~s', $submenu) === 1,
             'Configuración debe desplegar ' . $nombre . ' con su imagen y el submenú Locales con su icono.');
     }
-    comprobarStartup(str_contains($submenu, 'href="?seccion=configuracion/modulo-3"')
+    comprobarStartup(str_contains($submenu, 'href="?seccion=empresa-3/configuracion/modulo-3"')
         && str_contains($submenu, '<span class="label">Otro &amp; &lt;modulo&gt;</span>'),
         'Configuración también debe ofrecer los demás módulos asignados.');
-    $response = $request(['seccion' => 'configuracion/opendoors/locales'], $panel);
+    $response = $request(['seccion' => 'empresa-3/configuracion/opendoors/locales'], $panel);
     comprobarStartup($response['status'] === 200
-        && str_contains($response['body'], '<strong>Configuración › OpenDoors › Lugares</strong>')
-        && str_contains($response['body'], 'src="Configuracion/OpenDoors/locales.php?embed=1"'),
+        && str_contains($response['body'], '<strong>Empresa actualizada › Configuración › OpenDoors › Lugares</strong>')
+        && str_contains($response['body'], 'src="Configuracion/OpenDoors/locales.php?empresa=3&amp;embed=1"'),
         'El enlace Locales no abre su sección dentro de Configuración.');
+    $enlaceAnterior = $request(['seccion' => 'configuracion/opendoors/locales'], $panel);
+    comprobarStartup($enlaceAnterior['status'] === 302
+        && rawurldecode($enlaceAnterior['location']) === '?seccion=empresa-3/configuracion/opendoors/locales',
+        'Un enlace anterior de una empresa debe redirigir a la nueva organización.');
     $lista = $request(['embed' => '1'], $listaConfig);
     $empresaConfig = htmlspecialchars($pdo->query('SELECT nombreEmpresa FROM empresas WHERE idEmpresa = 3')->fetchColumn(), ENT_QUOTES, 'UTF-8');
     comprobarStartup($lista['status'] === 200
@@ -1333,10 +1367,10 @@ PHP);
         && str_contains($lista['body'], '<dt>Eliminado</dt><dd>Sí</dd>')
         && str_contains($editadoConfig['body'], '<option value="1" selected>Sí</option>'),
         'El guardado no vuelve al listado embebido o no refleja los cambios con una confirmación única.');
-    $panelLocales = $request(['seccion' => 'configuracion/opendoors/locales'], $panel);
+    $panelLocales = $request(['seccion' => 'empresa-3/configuracion/opendoors/locales'], $panel);
     comprobarStartup($leerLocalesMenu($lista) === [['id' => 4, 'nombre' => 'Local <especial>']]
-        && str_contains($panelLocales['body'], 'data-lista-modulo="puertas-prueba/locales"')
-        && !str_contains($panelLocales['body'], 'seccion=puertas-prueba/locales/local-3'),
+        && str_contains($panelLocales['body'], 'data-lista-modulo="empresa-3/puertas-prueba/locales"')
+        && !str_contains($panelLocales['body'], 'seccion=empresa-3/puertas-prueba/locales/local-3'),
         'El local eliminado no debe aparecer en el menú lateral ni en su actualización embebida.');
     $restauradoConfig = $request(['id' => '3'], $editarConfig, post: [
         'csrf' => $csrf($editadoConfig), 'nombreLocal' => 'Local del anfitrion',
@@ -1349,10 +1383,10 @@ PHP);
     comprobarStartup($leerLocalesMenu($request(['embed' => '1'], $listaConfig)) === [
         ['id' => 4, 'nombre' => 'Local <especial>'], ['id' => 3, 'nombre' => 'Local del anfitrion'],
     ], 'El local restaurado debe volver a incluirse en la actualización del menú lateral.');
-    $response = $request(['seccion' => 'configuracion/gestalo/locales'], $panel);
+    $response = $request(['seccion' => 'empresa-3/configuracion/gestalo/locales'], $panel);
     comprobarStartup($response['status'] === 200
-        && str_contains($response['body'], '<h2>Configuración › GESTALO › Lugares</h2>')
-        && str_contains($response['body'], 'href="?seccion=configuracion/gestalo/locales" style="--d:2" class="active"'),
+        && str_contains($response['body'], '<h2>Empresa actualizada › Configuración › GESTALO › Lugares</h2>')
+        && str_contains($response['body'], 'href="?seccion=empresa-3/configuracion/gestalo/locales" style="--d:3" class="active"'),
         'El enlace Locales de GESTALO no abre su propia sección dentro de Configuración.');
     $response = $request([], $panel);
     $posOpenDoors = strpos($response['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>');
@@ -1363,27 +1397,27 @@ PHP);
         && str_contains($response['body'], '<span class="label">Habilitar/Deshabilitar</span>')
         && str_contains($response['body'], '<span class="label">Local del anfitrion</span>'),
         'No muestra OpenDoors con sus opciones antes de los demas modulos.');
-    $response = $request(['seccion' => 'puertas-prueba/accesos/revocar'], $panel);
-    comprobarStartup(str_contains($response['body'], '<strong>Puertas &amp; &lt;Prueba&gt; › Accesos › Habilitar/Deshabilitar</strong>')
-        && str_contains($response['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?embed=1'),
+    $response = $request(['seccion' => 'empresa-3/puertas-prueba/accesos/revocar'], $panel);
+    comprobarStartup(str_contains($response['body'], '<strong>Empresa actualizada › Puertas &amp; &lt;Prueba&gt; › Accesos › Habilitar/Deshabilitar</strong>')
+        && str_contains($response['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?empresa=3&amp;embed=1'),
         'El menu de habilitacion no conserva la ruta de la seccion.');
-    $response = $request(['seccion' => 'puertas-prueba/accesos/listar'], $panel);
-    comprobarStartup(str_contains($response['body'], 'OpenDoors/Accesos/listarAccesos?embed=1'),
+    $response = $request(['seccion' => 'empresa-3/puertas-prueba/accesos/listar'], $panel);
+    comprobarStartup(str_contains($response['body'], 'OpenDoors/Accesos/listarAccesos?empresa=3&amp;embed=1'),
         'El menu de listado no conserva la ruta de la seccion.');
-    $response = $request(['seccion' => 'puertas-prueba/dashboard'], $panel);
-    comprobarStartup(str_contains($response['body'], '<strong>Puertas &amp; &lt;Prueba&gt; › Dashboard</strong>')
-        && str_contains($response['body'], 'OpenDoors/Dashboard/resumen?embed=1'),
+    $response = $request(['seccion' => 'empresa-3/puertas-prueba/dashboard'], $panel);
+    comprobarStartup(str_contains($response['body'], '<strong>Empresa actualizada › Puertas &amp; &lt;Prueba&gt; › Dashboard</strong>')
+        && str_contains($response['body'], 'OpenDoors/Dashboard/resumen?empresa=3&amp;embed=1'),
         'La seccion de OpenDoors asignada no carga su pagina.');
-    $response = $request(['seccion' => 'puertas-prueba/locales/local-4'], $panel);
-    comprobarStartup(str_contains($response['body'], '<strong>Puertas &amp; &lt;Prueba&gt; › Lugares › Local &lt;especial&gt;</strong>'),
+    $response = $request(['seccion' => 'empresa-3/puertas-prueba/locales/local-4'], $panel);
+    comprobarStartup(str_contains($response['body'], '<strong>Empresa actualizada › Puertas &amp; &lt;Prueba&gt; › Lugares › Local &lt;especial&gt;</strong>'),
         'El título no muestra la ruta del lugar seleccionado de forma segura.');
     $response = $request(['seccion' => 'soporte/contacto'], $panel);
     comprobarStartup(str_contains($response['body'], '<strong>Soporte › Contacto</strong>'),
         'El título no identifica la sección de soporte.');
     $restaurarInfo = 'ModoOrquestista/Configuracion/OpenDoors/RestaurarInformacion.php';
     $embedInfo = ['embed' => '1'];
-    $response = $request(['seccion' => 'configuracion/opendoors/restaurar-informacion'], $panel);
-    comprobarStartup(str_contains($response['body'], 'src="Configuracion/OpenDoors/RestaurarInformacion.php?embed=1"'),
+    $response = $request(['seccion' => 'empresa-3/configuracion/opendoors/restaurar-informacion'], $panel);
+    comprobarStartup(str_contains($response['body'], 'src="Configuracion/OpenDoors/RestaurarInformacion.php?empresa=3&amp;embed=1"'),
         'Configuración de OpenDoors no abre Restaurar información.');
     $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, eliminado)
         VALUES (5, 3, 'Local eliminado de prueba', 'Direccion', 1)");
@@ -1590,7 +1624,7 @@ PHP);
     $pdo->exec('DELETE FROM empresas_modulos WHERE idEmpresa = 3 AND idModulo IN (1, 2)');
     comprobarStartup($request($embedInfo, $restaurarInfo, post: $postInfo)['status'] === 403,
         'Restaurar información acepta cambios sin OpenDoors habilitado.');
-    $response = $request(['seccion' => 'modulo-2'], $panel);
+    $response = $request(['seccion' => 'empresa-3/modulo-2'], $panel);
     comprobarStartup(!str_contains($response['body'], '<span class="label">GESTALO</span>')
         && !str_contains($response['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>')
         && !str_contains($response['body'], '<h2>GESTALO</h2>')
@@ -1753,9 +1787,9 @@ PHP);
             'La accion no actualiza el estado o no vuelve a la lista.');
     }
 
-    $seccionEliminar = $request(['seccion' => 'puertas-prueba/accesos/eliminar'], $panel);
-    comprobarStartup(str_contains($seccionEliminar['body'], '<strong>Puertas &amp; &lt;Prueba&gt; › Accesos › Eliminar</strong>')
-        && str_contains($seccionEliminar['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar&amp;embed=1'),
+    $seccionEliminar = $request(['seccion' => 'empresa-3/puertas-prueba/accesos/eliminar'], $panel);
+    comprobarStartup(str_contains($seccionEliminar['body'], '<strong>Empresa actualizada › Puertas &amp; &lt;Prueba&gt; › Accesos › Eliminar</strong>')
+        && str_contains($seccionEliminar['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar&amp;empresa=3&amp;embed=1'),
         'El menú no abre la vista de eliminación de accesos.');
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
         VALUES ('EliminarPrueba', 3, 3, '2000-01-01 00:00:00', '2099-12-31 23:59:59')");
@@ -1843,14 +1877,14 @@ PHP);
         'Permite acceder directamente con un ID sin cifrar.');
     comprobarStartup($request($getFallo, mode: 'sin-clave')['status'] === 500,
         'Oculta la falta de configuracion de cifrado.');
-    $getVencida = ['id' => cifrarStartup('5')];
-    $post['csrf'] = $csrf($request($getVencida));
+    $getEmpresaCinco = ['id' => cifrarStartup('5')];
+    $post['csrf'] = $csrf($request($getEmpresaCinco));
     $post['correoCuenta'] = 'empresa5@example.test';
     $post['ingreso'] = 'automatico';
-    $response = $request($getVencida, post: $post);
+    $response = $request($getEmpresaCinco, post: $post);
     comprobarStartup($response['status'] === 303 && $response['location'] === '../ModoOrquestista/Orquestista'
         && $request([], 'protegida.php')['status'] === 200,
-        'La licencia de la empresa no debe impedir el ingreso.');
+        'Startup debe permitir el ingreso sin un campo de licencia de empresa.');
     $cookies = [];
     $formLogin = $request([], 'login');
     comprobarStartup($formLogin['status'] === 200
@@ -1859,17 +1893,17 @@ PHP);
         && str_contains($formLogin['body'], '<footer>&copy; ' . date('Y') . ' SIM</footer>')
         && !str_contains($formLogin['body'], 'Puertas &amp; &lt;Prueba&gt;'),
         'La página de inicio de sesión debe mostrar SIM en el título, bienvenida y pie.');
-    $loginVencida = $request([], 'login', post: [
+    $loginEmpresaCinco = $request([], 'login', post: [
         'usuario' => 'empresa5@example.test', 'password' => 'ClaveSegura123!',
         'csrf' => $csrf($formLogin),
     ]);
-    comprobarStartup($loginVencida['location'] === 'ModoOrquestista/Orquestista'
+    comprobarStartup($loginEmpresaCinco['location'] === 'ModoOrquestista/Orquestista'
         && $request([], 'protegida.php')['status'] === 200,
-        'El login debe permitir una empresa cuya licencia ha vencido.');
+        'El login debe funcionar sin un campo de licencia de empresa.');
 
     $idCuentaMulti = (int) $pdo->query("SELECT idCuenta FROM cuentas WHERE correoCuenta = 'automatico@example.test'")->fetchColumn();
     $pdo->exec("INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (1, $idCuentaMulti, 1), (2, $idCuentaMulti, 1)");
-    $pdo->exec("UPDATE empresas SET licenciaExpira = '2000-01-01 00:00:00', nombreEmpresa = 'ZZ Empresa uno' WHERE idEmpresa = 1");
+    $pdo->exec("UPDATE empresas SET nombreEmpresa = 'ZZ Empresa uno' WHERE idEmpresa = 1");
     $pdo->exec("INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado, licenciaExpira) VALUES
         (1, 1, 1, '2099-12-31 00:00:00'), (1, 2, 1, '2099-12-31 00:00:00'),
         (2, 1, 1, '2000-01-01 00:00:00'), (2, 2, 1, '2000-01-01 00:00:00'),
@@ -1887,40 +1921,56 @@ PHP);
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 0 WHERE idModulo IN (2, 3) AND idEmpresa IN (1, 2, 3)');
     $unModuloMulti = $request([], 'ModoOrquestista/Orquestista');
     comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn" aria-expanded="false">'
-        . '(?:(?!</button>).)*<span class="label">Puertas &amp; &lt;Prueba&gt;</span>~s', $unModuloMulti['body']) === 1
+        . '(?:(?!</button>).)*<span class="label">Configurada</span>~s', $unModuloMulti['body']) === 1
         && !str_contains($unModuloMulti['body'], '<span class="label">GESTALO</span>')
         && !str_contains($unModuloMulti['body'], '<span class="label">Otro &amp; &lt;modulo&gt;</span>'),
-        'Una cuenta con varias empresas no debe abrir automáticamente su único módulo.');
+        'Una cuenta con varias empresas no debe abrir automáticamente sus menús.');
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 1 WHERE idModulo IN (2, 3) AND idEmpresa IN (1, 2, 3)');
-    preg_match('~<span class="label">Puertas &amp; &lt;Prueba&gt;</span>(.*?)<span class="label">GESTALO</span>~s', $panelMulti['body'], $menuOpenDoors);
+    $posicionesEmpresa = [];
     $iconosEmpresa = [];
     foreach (['Configurada', 'Empresa actualizada', 'ZZ Empresa uno'] as $nombreEmpresa) {
+        $posicionesEmpresa[] = strpos($panelMulti['body'], '<span class="label">' . $nombreEmpresa . '</span>');
         preg_match('~<svg class="ico"[^>]*><path d="([^"]+)"/></svg><span class="label">'
-            . preg_quote($nombreEmpresa, '~') . '</span>~', $menuOpenDoors[1] ?? '', $iconoEmpresa);
+            . preg_quote($nombreEmpresa, '~') . '</span>~', $panelMulti['body'], $iconoEmpresa);
         $iconosEmpresa[] = $iconoEmpresa[1] ?? null;
     }
-    comprobarStartup(count(array_filter($iconosEmpresa)) === 3 && count(array_unique($iconosEmpresa)) === 1,
-        'Las empresas de OpenDoors, incluida la vencida, deben mostrar el mismo icono.');
-    preg_match('~<span class="label">GESTALO</span>(.*?)<span class="label">Configuración</span>~s', $panelMulti['body'], $menuGestalo);
-    foreach (['Configurada', 'Empresa actualizada', 'ZZ Empresa uno'] as $nombreEmpresa) {
-        preg_match('~<svg class="ico"[^>]*><path d="([^"]+)"/></svg><span class="label">'
-            . preg_quote($nombreEmpresa, '~') . '</span>~', $menuGestalo[1] ?? '', $iconoGestalo);
-        comprobarStartup(($iconoGestalo[1] ?? null) === $iconosEmpresa[0],
-            'Las empresas de otros módulos, incluidas las vencidas, deben mostrar el icono de edificio.');
-    }
-    comprobarStartup(str_contains($panelMulti['body'], 'puertas-prueba/empresa-1/locales/local-1'),
-        'El menú no muestra el lugar de la primera empresa.');
-    comprobarStartup(str_contains($panelMulti['body'], 'puertas-prueba/empresa-3/locales/'),
-        'El menú no muestra los lugares de la tercera empresa.');
-    comprobarStartup(str_contains($panelMulti['body'], 'La licencia del módulo expiró.')
-        && !str_contains($panelMulti['body'], 'puertas-prueba/empresa-2/dashboard'),
-        'Un módulo vencido no debe mostrar funciones y debe explicar el vencimiento.');
-    comprobarStartup(str_contains($panelMulti['body'], 'configuracion/gestalo/empresa-2'),
-        'La licencia vencida debe mostrarse también en los demás módulos.');
-    $seccionEmpresa = $request(['seccion' => 'puertas-prueba/empresa-1/dashboard'], 'ModoOrquestista/Orquestista');
+    comprobarStartup(!in_array(false, $posicionesEmpresa, true)
+        && $posicionesEmpresa[0] < $posicionesEmpresa[1] && $posicionesEmpresa[1] < $posicionesEmpresa[2]
+        && count(array_filter($iconosEmpresa)) === 3 && count(array_unique($iconosEmpresa)) === 1,
+        'Las empresas deben aparecer primero y usar el mismo icono.');
+    $menuEmpresaDos = substr($panelMulti['body'], $posicionesEmpresa[0], $posicionesEmpresa[1] - $posicionesEmpresa[0]);
+    $menuEmpresaTres = substr($panelMulti['body'], $posicionesEmpresa[1], $posicionesEmpresa[2] - $posicionesEmpresa[1]);
+    $menuEmpresaUno = substr($panelMulti['body'], $posicionesEmpresa[2],
+        strpos($panelMulti['body'], '<span class="label">Soporte</span>') - $posicionesEmpresa[2]);
+    comprobarStartup(str_contains($menuEmpresaUno, 'empresa-1/puertas-prueba/locales/local-1')
+        && str_contains($menuEmpresaUno, 'empresa-1/configuracion/opendoors/locales')
+        && !str_contains($menuEmpresaUno, 'empresa-3/puertas-prueba/locales/'),
+        'La primera empresa debe contener sus módulos, configuración y lugares propios.');
+    comprobarStartup(str_contains($menuEmpresaTres, 'empresa-3/puertas-prueba/locales/')
+        && str_contains($menuEmpresaTres, 'empresa-3/configuracion/gestalo/locales')
+        && !str_contains($menuEmpresaTres, 'empresa-1/puertas-prueba/'),
+        'La tercera empresa debe contener únicamente sus propios módulos y lugares.');
+    comprobarStartup(str_contains($menuEmpresaDos, 'La licencia del módulo expiró.')
+        && str_contains($menuEmpresaDos, 'empresa-2/configuracion/modulo-2')
+        && !str_contains($menuEmpresaDos, 'empresa-2/puertas-prueba/dashboard'),
+        'Cada empresa debe mostrar el aviso en sus módulos vencidos sin exponer sus funciones.');
+    comprobarStartup(substr_count($panelMulti['body'], '<script src="../Modulos/OpenDoors/menuLateral.js"></script>') === 1,
+        'El script del módulo no debe duplicarse al estar asignado a varias empresas.');
+    $enlaceAnterior = $request(['seccion' => 'puertas-prueba/empresa-1/dashboard'], 'ModoOrquestista/Orquestista');
+    comprobarStartup($enlaceAnterior['status'] === 302
+        && rawurldecode($enlaceAnterior['location']) === '?seccion=empresa-1/puertas-prueba/dashboard',
+        'Un enlace anterior multempresa debe conservar su empresa al redirigir.');
+    $pdo->exec('UPDATE empresas_modulos SET habilitado = 0 WHERE idEmpresa = 2');
+    $sinModulosMulti = $request([], 'ModoOrquestista/Orquestista');
+    comprobarStartup(str_contains($sinModulosMulti['body'], '<span class="label">Configurada</span>')
+        && str_contains($sinModulosMulti['body'], 'No hay módulos asignados a esta empresa.')
+        && !str_contains($sinModulosMulti['body'], 'empresa-2/configuracion/'),
+        'Una empresa sin módulos debe permanecer visible también en una cuenta multempresa.');
+    $pdo->exec('UPDATE empresas_modulos SET habilitado = 1 WHERE idEmpresa = 2');
+    $seccionEmpresa = $request(['seccion' => 'empresa-1/puertas-prueba/dashboard'], 'ModoOrquestista/Orquestista');
     comprobarStartup(str_contains($seccionEmpresa['body'], 'OpenDoors/Dashboard/resumen?empresa=1&amp;embed=1'),
         'El submenu debe abrir la página con el contexto de la empresa seleccionada.');
-    $seccionEliminarMulti = $request(['seccion' => 'puertas-prueba/empresa-1/accesos/eliminar'], 'ModoOrquestista/Orquestista');
+    $seccionEliminarMulti = $request(['seccion' => 'empresa-1/puertas-prueba/accesos/eliminar'], 'ModoOrquestista/Orquestista');
     comprobarStartup(str_contains($seccionEliminarMulti['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar&amp;empresa=1&amp;embed=1'),
         'El menú Eliminar debe conservar la empresa seleccionada.');
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
@@ -2105,7 +2155,11 @@ PHP);
         && (int) $pdo->query('SELECT COUNT(*) FROM sesiones_persistentes')->fetchColumn() === 0,
         'El inicio normal no debe crear una credencial persistente.');
     $request([], 'simular_inactividad.php');
-    comprobarStartup($request([], 'protegida.php')['status'] === 302, 'La sesion normal debe vencer tras 30 minutos de inactividad.');
+    $sesionInactiva = $request([], 'protegida.php');
+    comprobarStartup($sesionInactiva['status'] === 302
+        && $sesionInactiva['location'] === 'https://puertas.example.test/instalacion/'
+        && str_contains($request([], 'login')['body'], 'Tu sesión expiró. Inicia sesión nuevamente.'),
+        'La sesion inactiva debe redirigir a la base y mostrar el aviso en el login.');
     unset($cookies['PHPSESSID']);
     comprobarStartup($request([], 'protegida.php')['status'] === 302, 'La sesion normal no debe sobrevivir al cierre del navegador.');
 

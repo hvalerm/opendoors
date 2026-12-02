@@ -19,8 +19,8 @@ El proceso publica cada medio segundo un estado temporal privado. La pagina de
 confirmacion lo lee aproximadamente cada 1,5 segundos; si no existe, esta
 desactualizado o no se puede leer, consulta la base. Al reabrir la confirmacion
 se obtiene de la base el tiempo restante y despues se vuelve a leer el estado
-temporal mientras este disponible. La autenticacion y la licencia del anfitrion
-siguen consultando la base de empresas. El estado temporal no reemplaza el
+temporal mientras este disponible. La autenticacion y la licencia del modulo
+por empresa siguen consultando la base de empresas. El estado temporal no reemplaza el
 resultado persistente ni permite recuperar un proceso interrumpido.
 
 Apache/PHP y PHP CLI deben compartir el mismo directorio temporal. Si es

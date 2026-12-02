@@ -8,6 +8,13 @@ $urlBase = getenv('URL_BASE');
 if ($urlBase === false || trim($urlBase) === '') {
     throw new RuntimeException('Falta la variable de entorno URL_BASE.');
 }
+$partesUrlBase = parse_url($urlBase);
+if (!filter_var($urlBase, FILTER_VALIDATE_URL) || $partesUrlBase === false
+    || !in_array(strtolower($partesUrlBase['scheme'] ?? ''), ['http', 'https'], true)
+    || isset($partesUrlBase['user']) || isset($partesUrlBase['pass'])
+    || isset($partesUrlBase['query']) || isset($partesUrlBase['fragment'])) {
+    throw new RuntimeException('URL_BASE debe ser una URL absoluta HTTP o HTTPS, sin credenciales, consulta ni fragmento.');
+}
 
 // Rutas relativas a la URL base, sin barra inicial.
 // Deben coincidir con las rutas publicadas por el servidor; cambiarlas no mueve los archivos.
