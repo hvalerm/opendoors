@@ -236,8 +236,8 @@ foreach ($menu as $indice => $entrada) {
     }
     $abierto = str_starts_with($actual, $clave . '/') || ($abrirEmpresaInicial && $indice === 0);
     $independiente = $clave === 'soporte' ? ' data-acordeon-independiente' : '';
-    $claseEmpresa = str_starts_with($clave, 'empresa-') ? ' empresa' : '';
-    $navHtml .= '<div class="group' . ($abierto ? ' open' : '') . '"' . $independiente . '><button type="button" class="item-btn' . $claseEmpresa . '" aria-expanded="' . ($abierto ? 'true' : 'false') . '">'
+    $claseMenu = str_starts_with($clave, 'empresa-') ? ' empresa' : ($clave === 'soporte' ? ' soporte' : '');
+    $navHtml .= '<div class="group' . ($abierto ? ' open' : '') . '"' . $independiente . '><button type="button" class="item-btn' . $claseMenu . '" aria-expanded="' . ($abierto ? 'true' : 'false') . '">'
         . '<svg class="ico" viewBox="0 0 24 24" fill-rule="evenodd"><path d="' . $h($icono) . '"/></svg>'
         . '<span class="label">' . $h($titulo) . '</span>'
         . '<svg class="arrow" viewBox="0 0 24 24"><path d="M8 5l8 7-8 7z"/></svg></button>'
@@ -299,6 +299,7 @@ if (!isset($validas[$actual])) {
         .item-btn:hover, .sub a:hover { background: rgba(255,255,255,.1); }
         .item-btn .ico, .sub a .ico { flex: 0 0 22px; width: 22px; height: 22px; fill: currentColor; }
         .item-btn.empresa > .ico, .item-btn.empresa > .label { color: #86efac; }
+        .item-btn.soporte > .ico, .item-btn.soporte > .label { color: #c4b5fd; }
         .empresa + .sub > ul > li:not(:last-child) > :is(.item-btn, a) > :is(.ico, .label),
         .empresa + .sub > ul > li:last-child > .sub > ul > li > :is(.item-btn, a) > :is(.ico, .label) { color: #93c5fd; }
         .empresa + .sub > ul > li:last-child > .item-btn > :is(.ico, .label) { color: #fcd34d; }
