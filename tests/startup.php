@@ -1211,12 +1211,12 @@ recFin();
         'Abre la configuración de Locales sin tener GESTALO asignado.');
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 1, 1)');
     $unModulo = $request([], $panel);
-    comprobarStartup(preg_match('~<div class="group open"><button type="button" class="item-btn" aria-expanded="true">'
+    comprobarStartup(preg_match('~<div class="group open"><button type="button" class="item-btn empresa" aria-expanded="true">'
         . '(?:(?!</button>).)*<span class="label">Empresa actualizada</span>~s', $unModulo['body']) === 1
         && str_contains($unModulo['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>'),
         'La empresa única debe abrirse y mostrar su módulo en la pantalla inicial.');
     $otraSeccion = $request(['seccion' => 'configuracion-cuenta'], $panel);
-    comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn" aria-expanded="false">'
+    comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn empresa" aria-expanded="false">'
         . '(?:(?!</button>).)*<span class="label">Empresa actualizada</span>~s', $otraSeccion['body']) === 1,
         'La empresa no debe abrirse automáticamente al navegar a otra sección.');
     $pdo->exec('DELETE FROM empresas_modulos WHERE idEmpresa = 3 AND idModulo = 1');
@@ -1931,7 +1931,7 @@ PHP);
     $panelMulti = $request([], 'ModoOrquestista/Orquestista');
     $pdo->exec('UPDATE empresas_modulos SET habilitado = 0 WHERE idModulo IN (2, 3) AND idEmpresa IN (1, 2, 3)');
     $unModuloMulti = $request([], 'ModoOrquestista/Orquestista');
-    comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn" aria-expanded="false">'
+    comprobarStartup(preg_match('~<div class="group"><button type="button" class="item-btn empresa" aria-expanded="false">'
         . '(?:(?!</button>).)*<span class="label">Configurada</span>~s', $unModuloMulti['body']) === 1
         && !str_contains($unModuloMulti['body'], '<span class="label">GESTALO</span>')
         && !str_contains($unModuloMulti['body'], '<span class="label">Otro &amp; &lt;modulo&gt;</span>'),
