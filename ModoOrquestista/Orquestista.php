@@ -296,6 +296,8 @@ if (!isset($validas[$actual])) {
         .item-btn:hover, .sub a:hover { background: rgba(255,255,255,.1); }
         .item-btn .ico, .sub a .ico { flex: 0 0 22px; width: 22px; height: 22px; fill: currentColor; }
         .item-btn.empresa > .ico, .item-btn.empresa > .label { color: #86efac; }
+        .empresa + .sub > ul > li:not(:last-child) > :is(.item-btn, a) > :is(.ico, .label),
+        .empresa + .sub > ul > li:last-child > .sub > ul > li > :is(.item-btn, a) > :is(.ico, .label) { color: #93c5fd; }
         .item-btn .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
         .sub .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
         .item-btn .arrow { width: 16px; height: 16px; fill: currentColor; transition: transform .2s; }
