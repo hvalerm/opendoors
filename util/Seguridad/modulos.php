@@ -30,7 +30,11 @@ function requerirModulo(string $nombreModulo, ?int $idEmpresa = null): void
 
 function empresaModulo(string $nombreModulo): array
 {
-    $parametro = $_GET['empresa'] ?? $_POST['empresa'] ?? $_SESSION['empresa_id'];
+    $parametro = $_GET['empresa'] ?? $_POST['empresa'] ?? $_SESSION['empresa_id'] ?? null;
+    if ($parametro === null) {
+        http_response_code(403);
+        exit('No tienes acceso a esta empresa.');
+    }
     $idEmpresa = filter_var($parametro, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$idEmpresa || (isset($_GET['empresa'], $_POST['empresa'])
         && (!is_scalar($_POST['empresa']) || (string) $_GET['empresa'] !== (string) $_POST['empresa']))) {

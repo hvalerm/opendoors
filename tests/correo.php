@@ -1,6 +1,7 @@
 <?php
 // php tests\correo.php. Simula SMTP local con TLS; no envia correo real.
 declare(strict_types=1);
+putenv('URL_BASE=https://correo.example.test');
 require_once dirname(__DIR__) . '/util/Correo/correo.php';
 
 if (($argv[1] ?? '') === '--cliente') {

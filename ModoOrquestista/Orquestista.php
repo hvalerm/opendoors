@@ -8,7 +8,7 @@ $h = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 
 try {
     require_once __DIR__ . '/../util/BaseDatos/db.php';
-    $empresas = empresasCuenta(getPDO(), (int) $_SESSION['usuario_id']);
+    $empresas = empresasHabilitadasCuenta(empresasCuenta(getPDO(), (int) $_SESSION['usuario_id']));
     $multiempresa = count($empresas) > 1;
     $stmt = getPDO()->prepare(
         'SELECT m.idModulo, m.nombreModulo, m.habilitado AS modulo_habilitado, e.idEmpresa, e.nombreEmpresa,
@@ -17,7 +17,7 @@ try {
          INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
          INNER JOIN empresas_modulos em ON em.idEmpresa = e.idEmpresa
          INNER JOIN modulos m ON m.idModulo = em.idModulo
-         WHERE ec.idCuenta = ? AND e.habilitado = 1 AND em.habilitado = 1
+         WHERE ec.idCuenta = ? AND ec.habilitado = 1 AND e.habilitado = 1 AND em.habilitado = 1
          ORDER BY m.nombreModulo, m.idModulo, e.nombreEmpresa, e.idEmpresa'
     );
     $stmt->execute([(int) $_SESSION['usuario_id']]);

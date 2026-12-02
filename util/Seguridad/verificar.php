@@ -12,7 +12,8 @@ function empresasCuenta(PDO $pdo, int $idCuenta): array
 {
     $stmt = $pdo->prepare(
         'SELECT ec.idEmpresa AS id_empresa, e.nombreEmpresa AS nombre_empresa,
-                e.habilitado AS empresa_habilitada, c.habilitado AS cuenta_habilitada
+                e.habilitado AS empresa_habilitada, c.habilitado AS cuenta_habilitada,
+                ec.habilitado AS vinculo_habilitado
          FROM empresas_cuentas ec
          INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
          INNER JOIN cuentas c ON c.idCuenta = ec.idCuenta
@@ -21,6 +22,13 @@ function empresasCuenta(PDO $pdo, int $idCuenta): array
     );
     $stmt->execute([$idCuenta]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function empresasHabilitadasCuenta(array $vinculos): array
+{
+    return array_values(array_filter($vinculos, fn(array $empresa): bool =>
+        (bool) $empresa['cuenta_habilitada'] && (bool) $empresa['empresa_habilitada']
+        && (bool) $empresa['vinculo_habilitado']));
 }
 
 function empresaUnicaCuenta(PDO $pdo, int $idCuenta): array
@@ -33,7 +41,7 @@ function empresaUnicaCuenta(PDO $pdo, int $idCuenta): array
         throw new DomainException('La cuenta no tiene una empresa vinculada. Contacta al administrador.');
     }
     $empresa = $empresas[0];
-    if (!$empresa['cuenta_habilitada'] || !$empresa['empresa_habilitada']) {
+    if (!$empresa['cuenta_habilitada'] || !$empresa['empresa_habilitada'] || !$empresa['vinculo_habilitado']) {
         throw new DomainException('La cuenta o su empresa está deshabilitada. Contacta al administrador.');
     }
     return $empresa;
@@ -43,7 +51,7 @@ function empresaVinculadaCuenta(PDO $pdo, int $idCuenta, int $idEmpresa): array
 {
     foreach (empresasCuenta($pdo, $idCuenta) as $empresa) {
         if ((int) $empresa['id_empresa'] === $idEmpresa) {
-            if (!$empresa['cuenta_habilitada'] || !$empresa['empresa_habilitada']) {
+            if (!$empresa['cuenta_habilitada'] || !$empresa['empresa_habilitada'] || !$empresa['vinculo_habilitado']) {
                 throw new DomainException('La cuenta o su empresa está deshabilitada. Contacta al administrador.');
             }
             return $empresa;
@@ -123,7 +131,7 @@ function haySesionActiva(bool $registrarActividad = true): bool
     try {
         require_once __DIR__ . '/../BaseDatos/db.php';
         $pdo = getPDO();
-        $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ?');
+        $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ? AND habilitado = 1');
         $stmt->execute([(int) $_SESSION['usuario_id']]);
         $versionActual = $stmt->fetchColumn();
         $versionSesion = $_SESSION['version_sesion'] ?? null;
@@ -140,12 +148,12 @@ function haySesionActiva(bool $registrarActividad = true): bool
                 return false;
             }
         }
-        $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $_SESSION['usuario_id']),
-            fn(array $vinculo): bool => (bool) $vinculo['cuenta_habilitada'] && (bool) $vinculo['empresa_habilitada']));
-        if (!$empresas) {
+        $vinculos = empresasCuenta($pdo, (int) $_SESSION['usuario_id']);
+        $empresas = empresasHabilitadasCuenta($vinculos);
+        if ($vinculos && !$empresas) {
             throw new DomainException('La cuenta no tiene una empresa vinculada y habilitada.');
         }
-        $empresa = $empresas[0];
+        $empresa = $empresas[0] ?? null;
         foreach ($empresas as $vinculo) {
             if ((int) $vinculo['id_empresa'] === (int) ($_SESSION['empresa_id'] ?? 0)) {
                 $empresa = $vinculo;
@@ -170,8 +178,12 @@ function haySesionActiva(bool $registrarActividad = true): bool
         http_response_code(503);
         exit('No se pudo validar la sesión. Inténtalo más tarde.');
     }
-    $_SESSION['empresa_id'] = $empresa['id_empresa'];
-    $_SESSION['empresa_nombre'] = $empresa['nombre_empresa'];
+    if ($empresa === null) {
+        unset($_SESSION['empresa_id'], $_SESSION['empresa_nombre']);
+    } else {
+        $_SESSION['empresa_id'] = $empresa['id_empresa'];
+        $_SESSION['empresa_nombre'] = $empresa['nombre_empresa'];
+    }
     return true;
 }
 

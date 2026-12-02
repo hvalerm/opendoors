@@ -70,9 +70,9 @@ function restaurarSesionPersistente(PDO $pdo): bool
     if (!$actual && !$anterior) {
         return false;
     }
-    $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $registro['idCuenta']),
-        fn(array $empresa): bool => (bool) $empresa['cuenta_habilitada'] && (bool) $empresa['empresa_habilitada']));
-    if (!(bool) $registro['habilitado'] || !$empresas) {
+    $vinculos = empresasCuenta($pdo, (int) $registro['idCuenta']);
+    $empresas = empresasHabilitadasCuenta($vinculos);
+    if (!(bool) $registro['habilitado'] || ($vinculos && !$empresas)) {
         $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ?')->execute([$partes[1]]);
         cookieSesionPersistente('', time() - 3600);
         return false;
@@ -108,13 +108,15 @@ function restaurarSesionPersistente(PDO $pdo): bool
     $_SESSION = [
         'usuario_id' => $registro['idCuenta'],
         'version_sesion' => (int) $registro['versionSesion'],
-        'empresa_id' => $empresas[0]['id_empresa'],
         'nombre' => trim((string) $registro['nombreCuenta']) ?: $registro['correoCuenta'],
         'ultima_actividad' => time(),
         'huella' => hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? ''),
         'csrf' => $registro['csrf'],
         'sesion_persistente' => $partes[1],
     ];
+    if ($empresas) {
+        $_SESSION['empresa_id'] = $empresas[0]['id_empresa'];
+    }
     return true;
 }
 

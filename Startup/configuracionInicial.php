@@ -330,11 +330,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         : ($paisesTelefono[$datos['paisTelefono']][1] ?? '');
     $telefonoCompleto = $prefijo . ' ' . $datos['telefonoContacto'];
     $password = $_POST['pwd'] ?? null;
+    $confirmacionPassword = $_POST['pwdConfirmacion'] ?? null;
     $csrf = $_POST['csrf'] ?? null;
     if (!is_string($csrf) || !hash_equals($_SESSION['startup_csrf'], $csrf)) {
         http_response_code(403);
         $error = 'Solicitud no valida. Recarga la pagina e intentalo de nuevo.';
-    } elseif (!$entradaValida || !is_string($password) || !mb_check_encoding($password, 'UTF-8')) {
+    } elseif (!$entradaValida || !is_string($password) || !mb_check_encoding($password, 'UTF-8')
+        || !is_string($confirmacionPassword) || !mb_check_encoding($confirmacionPassword, 'UTF-8')) {
         $error = 'Completa todos los campos con datos validos.';
     } elseif ($datos['nombreEmpresa'] === '' || mb_strlen($datos['nombreEmpresa'], 'UTF-8') > 50) {
         $error = 'El nombre de la empresa es obligatorio y admite hasta 50 caracteres.';
@@ -347,6 +349,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Ingresa un correo valido de hasta 50 caracteres.';
     } elseif ($password === '' || strlen($password) > REC_PASSWORD_MAX) {
         $error = 'Ingresa una contrasena de hasta ' . REC_PASSWORD_MAX . ' bytes.';
+    } elseif ($password !== $confirmacionPassword) {
+        $error = 'Las contrasenas no coinciden.';
     } elseif (!in_array($datos['ingreso'], ['automatico', 'manual'], true)) {
         $error = 'Elige como deseas ingresar al sistema.';
     } else {
@@ -410,13 +414,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     http_response_code(404);
                     exit('Solicitud no encontrada');
                 }
-                $stmt = $pdo->prepare('SELECT idCargo FROM empresas_cuentas WHERE idEmpresa = ? AND idCuenta = ?');
+                $stmt = $pdo->prepare('SELECT idCargo, habilitado FROM empresas_cuentas WHERE idEmpresa = ? AND idCuenta = ?');
                 $stmt->execute([$idEmpresa, $idCuenta]);
-                $cargo = $stmt->fetchColumn();
-                if ($cargo === false) {
+                $vinculo = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($vinculo === false) {
                     $pdo->prepare('INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (?, ?, 1)')
                         ->execute([$idEmpresa, $idCuenta]);
-                } elseif ((int) $cargo !== 1) {
+                } elseif (!(bool) $vinculo['habilitado']) {
+                    throw new DomainException('La vinculacion con esta empresa esta deshabilitada. Contacta al administrador.');
+                } elseif ((int) $vinculo['idCargo'] !== 1) {
                     throw new DomainException('La cuenta ya esta vinculada a esta empresa con otro cargo. Contacta al administrador.');
                 }
                 if ($datos['ingreso'] === 'automatico') {
@@ -560,6 +566,10 @@ if ($bloqueado) {
                     <label for="pwd">Contrase&ntilde;a</label>
                     <input type="password" id="pwd" name="pwd" maxlength="<?= REC_PASSWORD_MAX ?>" aria-describedby="ayudaPassword" required>
                     <p class="ayuda" id="ayudaPassword">Si ya tienes una cuenta, ingresa su contrase&ntilde;a actual. Para una cuenta nueva, usa al menos <?= REC_PASSWORD_MIN ?> caracteres.</p>
+                </div>
+                <div class="field">
+                    <label for="pwdConfirmacion">Confirmar contrase&ntilde;a</label>
+                    <input type="password" id="pwdConfirmacion" name="pwdConfirmacion" maxlength="<?= REC_PASSWORD_MAX ?>" required>
                 </div>
             </fieldset>
             <fieldset>

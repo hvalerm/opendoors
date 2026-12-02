@@ -12,6 +12,12 @@ datos. GESTALO tiene la conexion preparada, sin paginas funcionales aun.
 El inicio de sesion no depende de la licencia de la empresa. Orquestista
 muestra los modulos habilitados de las empresas habilitadas vinculadas a la
 cuenta. Para cuentas multempresa, cada modulo agrupa sus opciones por empresa;
+solo se muestran empresas cuyo vinculo empresas_cuentas.habilitado = 1.
+Una cuenta habilitada sin ningun vinculo puede iniciar sesion y ver el panel
+sin empresas ni modulos. Si existen vinculos pero ninguno esta habilitado
+junto con su empresa, se rechaza la sesion. Deshabilitar un vinculo no
+revoca el acceso a otras empresas; sus paginas validan el vinculo en cada
+peticion. Startup no reactiva vinculaciones deshabilitadas.
 si la licencia del modulo ha vencido, el grupo muestra el aviso de vencimiento
 sin exponer sus opciones. La licencia dura hasta el final de la fecha en
 empresas_modulos.licenciaExpira, en la zona de empresas.
@@ -64,7 +70,10 @@ UTILIDADES GENERALES
 
 Las implementaciones comunes estan agrupadas en util\BaseDatos, Correo,
 Configuracion, Cuentas, Seguridad y Soporte. La configuracion de
-la URL publica se edita en util\Configuracion\DatosWeb.php. Las conexiones
+la URL publica se configura mediante la variable de entorno obligatoria
+URL_BASE, por ejemplo https://opendoors.onrender.com o
+http://localhost/OpenDoors_V2. util\Configuracion\DatosWeb.php construye
+las rutas a partir de ella y elimina la barra final. Las conexiones
 de empresas, OpenDoors y GESTALO usan UTC (+00:00). Las fechas existentes deben
 adaptarse antes de utilizar esta configuracion; no se convierten solas.
 PHP conserva America/Guayaquil como zona predeterminada. Las conexiones

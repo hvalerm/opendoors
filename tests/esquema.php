@@ -190,6 +190,7 @@ try {
     mkdir($sessions);
     $env = getenv();
     $env['OPENDOORS_ENC_KEY'] = 'clave-exclusiva-de-pruebas';
+    $env['URL_BASE'] = 'https://puertas.example.test';
     $server = proc_open([PHP_BINARY, '-d', 'display_errors=1', '-d', 'session.save_path=' . $sessions,
         '-S', $address, '-t', $app, __DIR__ . '/router.php'],
         [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $app, $env);
@@ -391,7 +392,9 @@ try {
 
     comprobar($login(1)['status'] === 302, 'No restablece el ingreso con un solo vinculo.');
     $pdo->exec('DELETE FROM empresas_cuentas WHERE idEmpresa=1 AND idCuenta=1');
-    comprobar($request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['status'] === 302, 'Mantiene la sesion sin vinculo.');
+    comprobar($request('ModoOrquestista/Orquestista.php')['status'] === 200
+        && $request('ModoOrquestista/OpenDoors/Accesos/listarAccesos.php')['status'] === 403,
+        'Una cuenta sin vinculo debe conservar la sesion sin acceso a los modulos.');
     $pdo->exec('INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (1,1,1)');
 
     $cookies = [];
@@ -425,7 +428,7 @@ try {
     $startup = 'Startup/startup.php?id=' . bin2hex(str_pad($package, 500, "\0"));
     $r = $request($startup, ['csrf' => $csrf($request($startup)), 'nombreEmpresa' => 'NuevaEmpresa',
         'paisTelefono' => 'PE', 'telefonoContacto' => '900000000', 'correoCuenta' => 'startup@example.test',
-        'pwd' => 'PruebaStartup12345', 'ingreso' => 'automatico']);
+        'pwd' => 'PruebaStartup12345', 'pwdConfirmacion' => 'PruebaStartup12345', 'ingreso' => 'automatico']);
     comprobar($r['status'] === 303 && $r['location'] === '../ModoOrquestista/Orquestista',
         'Startup no guarda la configuracion en empresas.');
     $datosEmpresa = $pdo->query("SELECT nombreEmpresa, telefonoContacto, inicio FROM empresas WHERE idEmpresa = $idNuevaEmpresa")->fetch();

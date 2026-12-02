@@ -53,14 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $row = $stmt->fetch();
             if ($row && password_verify($password, $row['password'])) {
                 $vinculos = empresasCuenta($pdo, (int) $row['id']);
-                $empresas = array_values(array_filter($vinculos,
-                    fn(array $empresa): bool => (bool) $empresa['empresa_habilitada'] && (bool) $empresa['cuenta_habilitada']));
-                if (!$empresas) {
-                    throw new DomainException($vinculos
-                        ? 'La cuenta o sus empresas están deshabilitadas. Contacta al administrador.'
-                        : 'La cuenta no tiene una empresa vinculada. Contacta al administrador.');
+                $empresas = empresasHabilitadasCuenta($vinculos);
+                if ($vinculos && !$empresas) {
+                    throw new DomainException('La cuenta o sus empresas están deshabilitadas. Contacta al administrador.');
                 }
-                $row += $empresas[0];
                 if ($limitarIntentos) {
                     limpiarIntentos($pdo, $clave);
                 }
@@ -74,9 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($cuentaActual === false || !password_verify($password, $cuentaActual['pwd'])) {
                     throw new DomainException('La cuenta o contraseña ha cambiado. Inicia sesión nuevamente.');
                 }
-                $empresas = array_values(array_filter(empresasCuenta($pdo, (int) $row['id']),
-                    fn(array $empresa): bool => (bool) $empresa['empresa_habilitada'] && (bool) $empresa['cuenta_habilitada']));
-                if (!$empresas) {
+                $vinculos = empresasCuenta($pdo, (int) $row['id']);
+                $empresas = empresasHabilitadasCuenta($vinculos);
+                if ($vinculos && !$empresas) {
                     throw new DomainException('La cuenta o sus empresas están deshabilitadas. Contacta al administrador.');
                 }
                 if (isset($_POST['recordar'])) {
@@ -86,10 +82,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (isset($selectorPersistente)) {
                     $_SESSION['sesion_persistente'] = $selectorPersistente;
                 }
-                $row['id_empresa'] = $empresas[0]['id_empresa'];
                 $_SESSION['version_sesion'] = (int) $cuentaActual['versionSesion'];
                 $_SESSION['usuario_id'] = $row['id'];
-                $_SESSION['empresa_id'] = $row['id_empresa'];
+                if ($empresas) {
+                    $_SESSION['empresa_id'] = $empresas[0]['id_empresa'];
+                } else {
+                    unset($_SESSION['empresa_id'], $_SESSION['empresa_nombre']);
+                }
                 $_SESSION['nombre'] = $row['nombre'];
                 $_SESSION['ultima_actividad'] = time();
                 $_SESSION['huella'] = hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? '');

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-require $root . '/util/Configuracion/DatosWeb.php';
 require $root . '/Modulos/OpenDoors/Nucleo/util/estado_dispositivo.php';
 $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'opendoors_startup_' . bin2hex(random_bytes(6));
 mkdir($tmp);
@@ -36,6 +35,23 @@ function cifrarStartup(string $value): string
 }
 
 try {
+    foreach (['URL_BASE', 'URL_BASE='] as $configuracionInvalida) {
+        putenv($configuracionInvalida);
+        $errorConfiguracion = null;
+        try {
+            require $root . '/util/Configuracion/DatosWeb.php';
+        } catch (RuntimeException $error) {
+            $errorConfiguracion = $error;
+        }
+        comprobarStartup($errorConfiguracion !== null
+            && $errorConfiguracion->getMessage() === 'Falta la variable de entorno URL_BASE.',
+            'Debe indicar que falta URL_BASE.');
+    }
+    putenv('URL_BASE=https://puertas.example.test/instalacion/');
+    require $root . '/util/Configuracion/DatosWeb.php';
+    comprobarStartup($urlBase === 'https://puertas.example.test/instalacion'
+        && $urlLogin === 'https://puertas.example.test/instalacion/login',
+        'La URL base de entorno debe conservar la ruta y eliminar la barra final.');
     foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
         'util/Seguridad/enc.php', 'util/Seguridad/verificar.php', 'util/Seguridad/seguridad.php', 'util/Seguridad/modulos.php', 'util/Seguridad/intentos_login.php',
         'util/Seguridad/sesion_persistente.php',
@@ -82,13 +98,10 @@ try {
     file_put_contents($loginPrueba, str_replace(' FOR UPDATE', '', file_get_contents($loginPrueba)));
     $nuevaPassword = $tmp . '/nueva_password.php';
     file_put_contents($nuevaPassword, str_replace('NOW()', 'CURRENT_TIMESTAMP', file_get_contents($nuevaPassword)));
-    $datosWeb = preg_replace('/^\$urlBase\s*=\s*[^;]+;/m',
-        "\$urlBase = 'https://puertas.example.test/instalacion/';",
-        file_get_contents($tmp . '/util/Configuracion/DatosWeb.php'), 1);
     file_put_contents($tmp . '/util/Configuracion/DatosWeb.php', str_replace(
         [var_export($nombreWeb, true), var_export($rutaApi, true), var_export($rutaAccesoPuerta, true)],
         ["'Puertas & <Prueba>'", "'servicios'", "'entrada'"],
-        $datosWeb
+        file_get_contents($tmp . '/util/Configuracion/DatosWeb.php')
     ));
     $vistaDispositivos = $tmp . '/Modulos/OpenDoors/Nucleo/Microcontroladores/verEstado.php';
     file_put_contents($vistaDispositivos, str_replace(
@@ -213,6 +226,7 @@ recFin();
     $pdo->exec('CREATE TABLE intentos_login (usuario TEXT PRIMARY KEY, intentos INTEGER NOT NULL DEFAULT 0, bloqueadoHasta TEXT)');
     $pdo->exec('CREATE TABLE empresas_cuentas (idEmpresa INTEGER REFERENCES empresas(idEmpresa),
         idCuenta INTEGER REFERENCES cuentas(idCuenta), idCargo INTEGER REFERENCES cargos(idCargo),
+        habilitado INTEGER NOT NULL DEFAULT 1,
         PRIMARY KEY (idEmpresa, idCuenta))');
     $pdo->exec('CREATE TABLE modulos (idModulo INTEGER PRIMARY KEY, nombreModulo TEXT NOT NULL, habilitado INTEGER NOT NULL DEFAULT 1)');
     $pdo->exec('CREATE TABLE empresas_modulos (idEmpresa INTEGER REFERENCES empresas(idEmpresa),
@@ -306,7 +320,7 @@ recFin();
     $post = [
         'nombreEmpresa' => 'Empresa actualizada', 'paisTelefono' => 'PE', 'telefonoContacto' => '999 888 777',
         'nombreCuenta' => 'Nombre manipulado', 'correoCuenta' => 'anfitrion@example.test',
-        'pwd' => 'ClaveSegura123!', 'ingreso' => 'manual',
+        'pwd' => 'ClaveSegura123!', 'pwdConfirmacion' => 'ClaveSegura123!', 'ingreso' => 'manual',
     ];
     $response = $request([], 'protegida.php');
     comprobarStartup($response['status'] === 302
@@ -633,6 +647,8 @@ recFin();
         && !str_contains($response['body'], '&lt;Empresa &amp; nueva&gt;')
         && !str_contains($response['body'], '+51000000000'),
         'El formulario inicial no debe cargar el nombre ni el telefono registrados.');
+    comprobarStartup(preg_match('~<input type="password" id="pwdConfirmacion" name="pwdConfirmacion"[^>]* required>~', $response['body']) === 1,
+        'El formulario debe solicitar la confirmacion de la contrasena.');
     preg_match_all('~<option value="([A-Z]{2})"[^>]*>([^<]+)</option>~', $response['body'], $paises);
     comprobarStartup(count($paises[1]) >= 245 && count(array_unique($paises[1])) === count($paises[1])
         && str_contains($response['body'], 'Francia (+33)')
@@ -667,7 +683,8 @@ recFin();
         ['telefonoContacto' => 'abc'], ['telefonoContacto' => '123'], ['telefonoContacto' => '+51 999 888 777'],
         ['telefonoContacto' => str_repeat('9', 28)], ['correoCuenta' => 'no-es-correo'],
         ['correoCuenta' => str_repeat('a', 40) . '@example.test'],
-        ['pwd' => 'corta'], ['pwd' => str_repeat('a', 201)], ['pwd' => ['invalido']],
+        ['pwd' => 'corta', 'pwdConfirmacion' => 'corta'], ['pwd' => str_repeat('a', 201)],
+        ['pwd' => ['invalido']], ['pwdConfirmacion' => ['invalido']],
         ['ingreso' => 'otro'],
     ] as $invalid) {
         $response = $request($get, post: array_replace($post, $invalid));
@@ -679,6 +696,19 @@ recFin();
         && str_contains($response['body'], 'name="telefonoContacto" value="999 888 777"')
         && str_contains($response['body'], 'value="PE" selected'),
         'Un error de validacion debe conservar el nombre, el pais y el telefono ingresados.');
+    $postSinConfirmacion = $post;
+    unset($postSinConfirmacion['pwdConfirmacion']);
+    comprobarStartup($request($get, post: $postSinConfirmacion)['status'] === 422,
+        'Debe rechazar la confirmacion de contrasena ausente.');
+    foreach (['', 'ClaveDiferente123!'] as $confirmacion) {
+        $respuestaConfirmacion = $request($get, post: array_replace($post, ['pwdConfirmacion' => $confirmacion]));
+        comprobarStartup($respuestaConfirmacion['status'] === 422
+            && str_contains($respuestaConfirmacion['body'], 'Las contrasenas no coinciden.')
+            && !str_contains($respuestaConfirmacion['body'], 'value="ClaveSegura123!"')
+            && !str_contains($respuestaConfirmacion['body'], 'value="ClaveDiferente123!"')
+            && (int) $pdo->query('SELECT inicio FROM empresas WHERE idEmpresa = 1')->fetchColumn() === 1,
+            'Una confirmacion distinta no debe mostrar las contrasenas ni completar la empresa.');
+    }
     $response = $request($get, post: array_replace($post, [
         'paisTelefono' => 'otro', 'prefijoOtro' => '+44', 'nombreEmpresa' => '',
     ]));
@@ -718,7 +748,9 @@ recFin();
 
     $getAuto = ['id' => cifrarStartup('3')];
     $post['csrf'] = $csrf($request($getAuto));
-    $response = $request($getAuto, post: array_replace($post, ['pwd' => 'ClaveIncorrecta']));
+    $response = $request($getAuto, post: array_replace($post, [
+        'pwd' => 'ClaveIncorrecta', 'pwdConfirmacion' => 'ClaveIncorrecta',
+    ]));
     comprobarStartup($response['status'] === 422
         && str_contains($response['body'], 'la contrasena no coincide con la actual'),
         'Debe rechazar la contraseña incorrecta de una cuenta existente.');
@@ -1971,9 +2003,21 @@ PHP);
     $getExistente = ['id' => cifrarStartup('7')];
     $postExistente = [
         'nombreEmpresa' => 'Empresa vinculada', 'paisTelefono' => 'PE', 'telefonoContacto' => '999888777',
-        'correoCuenta' => 'anfitrion@example.test', 'pwd' => 'ClaveIncorrecta', 'ingreso' => 'automatico',
+        'correoCuenta' => 'anfitrion@example.test', 'pwd' => 'ClaveIncorrecta',
+        'pwdConfirmacion' => 'ClaveIncorrecta', 'ingreso' => 'automatico',
         'csrf' => $csrf($request($getExistente)),
     ];
+    $confirmacionDistinta = $request($getExistente, post: array_replace($postExistente, [
+        'pwdConfirmacion' => 'OtraClaveIncorrecta',
+    ]));
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM intentos_login WHERE usuario = ?');
+    $stmt->execute([$claveStartup]);
+    comprobarStartup($confirmacionDistinta['status'] === 422
+        && str_contains($confirmacionDistinta['body'], 'Las contrasenas no coinciden.')
+        && (int) $stmt->fetchColumn() === 0
+        && (int) $pdo->query('SELECT inicio FROM empresas WHERE idEmpresa = 7')->fetchColumn() === 1,
+        'Una confirmacion distinta no debe consumir intentos ni vincular una cuenta existente.');
+    $stmt->closeCursor();
     for ($intento = 1; $intento <= 30; $intento++) {
         $fallo = $request($getExistente, post: $postExistente);
         comprobarStartup($fallo['status'] === ($intento === 30 ? 429 : 422)
@@ -1993,6 +2037,7 @@ PHP);
     $getOtraEmpresa = ['id' => cifrarStartup('8')];
     $postExistente['csrf'] = $csrf($request($getOtraEmpresa));
     $postExistente['pwd'] = 'ClaveSegura123!';
+    $postExistente['pwdConfirmacion'] = 'ClaveSegura123!';
     $bloqueadoOtraSesion = $request($getOtraEmpresa, post: $postExistente);
     comprobarStartup($bloqueadoOtraSesion['status'] === 429
         && (int) $pdo->query('SELECT inicio FROM empresas WHERE idEmpresa = 8')->fetchColumn() === 1
@@ -2045,6 +2090,7 @@ PHP);
     $postExistente['csrf'] = $csrf($request($getAnterior));
     $postExistente['correoCuenta'] = 'anterior@example.test';
     $postExistente['pwd'] = 'corta';
+    $postExistente['pwdConfirmacion'] = 'corta';
     comprobarStartup($request($getAnterior, post: $postExistente)['location'] === '../login',
         'Una contraseña anterior válida debe aceptarse aunque sea más corta que el mínimo actual.');
 
@@ -2291,6 +2337,93 @@ PHP);
     $request([], 'simular_sesion_anterior.php');
     comprobarStartup($request([], 'protegida.php')['status'] === 302,
         'Una sesión anterior al despliegue, sin versión, debe exigir iniciar sesión nuevamente.');
+
+    $pdo->prepare('INSERT INTO cuentas (nombreCuenta, correoCuenta, pwd) VALUES (?, ?, ?)')
+        ->execute(['Sin empresa', 'sinempresa@example.test', password_hash('ClaveSinEmpresa123!', PASSWORD_ARGON2ID)]);
+    $idSinEmpresa = (int) $pdo->lastInsertId();
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $loginSinEmpresa = $request([], 'login', post: [
+        'usuario' => 'sinempresa@example.test', 'password' => 'ClaveSinEmpresa123!',
+        'csrf' => $csrf($formulario), 'recordar' => '1',
+    ]);
+    $panelSinEmpresa = $request([], 'ModoOrquestista/Orquestista');
+    $sesionSinEmpresa = json_decode($request([], 'sesion.php')['body'], true);
+    comprobarStartup($loginSinEmpresa['location'] === 'ModoOrquestista/Orquestista'
+        && $panelSinEmpresa['status'] === 200 && !isset($sesionSinEmpresa['empresa_id'])
+        && !str_contains($panelSinEmpresa['body'], '<span class="label">Puertas &amp; &lt;Prueba&gt;</span>')
+        && !str_contains($panelSinEmpresa['body'], '<span class="label">GESTALO</span>'),
+        'Una cuenta sin vínculos debe ingresar sin empresa ni menús de módulos.');
+    unset($cookies['PHPSESSID']);
+    comprobarStartup($request([], 'ModoOrquestista/Orquestista')['status'] === 200
+        && !isset(json_decode($request([], 'sesion.php')['body'], true)['empresa_id'])
+        && $request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 403,
+        'Una cuenta sin vínculos debe restaurar su sesión sin acceso directo a módulos.');
+    $pdo->exec("INSERT INTO empresas (idEmpresa, nombreEmpresa, duenoEmpresa, inicio, habilitado)
+        VALUES (30, 'Empresa Vinculo Uno', 'Dueño', 0, 1), (31, 'Empresa Vinculo Dos', 'Dueño', 0, 1)");
+    $pdo->exec("INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo, habilitado)
+        VALUES (30, $idSinEmpresa, 1, 1), (31, $idSinEmpresa, 1, 1)");
+    $pdo->exec("INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado)
+        VALUES (30, 2, 1), (31, 2, 1)");
+    $panelDosVinculos = $request([], 'ModoOrquestista/Orquestista');
+    comprobarStartup(str_contains($panelDosVinculos['body'], 'Empresa Vinculo Uno')
+        && str_contains($panelDosVinculos['body'], 'Empresa Vinculo Dos'),
+        'Un nuevo vínculo habilitado debe aparecer sin volver a iniciar sesión.');
+    $pdo->exec("UPDATE empresas_cuentas SET habilitado = 0 WHERE idCuenta = $idSinEmpresa AND idEmpresa = 30");
+    $panelUnVinculo = $request([], 'ModoOrquestista/Orquestista');
+    comprobarStartup($panelUnVinculo['status'] === 200
+        && !str_contains($panelUnVinculo['body'], 'Empresa Vinculo Uno')
+        && $request(['empresa' => '30'], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 403
+        && (int) json_decode($request([], 'sesion.php')['body'], true)['empresa_id'] === 31,
+        'Un vínculo deshabilitado no debe aparecer ni permitir acceso directo, conservando el otro.');
+    $pdo->exec("UPDATE empresas_cuentas SET habilitado = 1 WHERE idCuenta = $idSinEmpresa AND idEmpresa = 30");
+    comprobarStartup(str_contains($request([], 'ModoOrquestista/Orquestista')['body'], 'Empresa Vinculo Uno'),
+        'Rehabilitar un vínculo debe restablecer su acceso en la siguiente petición.');
+    $dispositivoConVinculos = $cookies;
+    $pdo->exec("UPDATE empresas_cuentas SET habilitado = 0 WHERE idCuenta = $idSinEmpresa");
+    $cookies = ['sim_recordar' => $dispositivoConVinculos['sim_recordar']];
+    comprobarStartup($request([], 'protegida.php')['status'] === 302,
+        'Una cookie persistente no debe restaurar una cuenta con todos sus vínculos deshabilitados.');
+    $cookies = $dispositivoConVinculos;
+    comprobarStartup($request([], 'protegida.php')['status'] === 302,
+        'Una cuenta con vínculos pero todos deshabilitados debe perder la sesión.');
+    $cookies = [];
+    $formulario = $request([], 'login');
+    $loginBloqueado = $request([], 'login', post: [
+        'usuario' => 'sinempresa@example.test', 'password' => 'ClaveSinEmpresa123!',
+        'csrf' => $csrf($formulario),
+    ]);
+    comprobarStartup($loginBloqueado['location'] !== 'ModoOrquestista/Orquestista'
+        && str_contains($loginBloqueado['body'], 'deshabilitadas'),
+        'El inicio de sesión debe rechazar los vínculos todos deshabilitados.');
+    $pdo->exec("UPDATE empresas_cuentas SET habilitado = 1 WHERE idCuenta = $idSinEmpresa AND idEmpresa = 31");
+    $cookies = [];
+    $formulario = $request([], 'login');
+    comprobarStartup($request([], 'login', post: [
+        'usuario' => 'sinempresa@example.test', 'password' => 'ClaveSinEmpresa123!',
+        'csrf' => $csrf($formulario),
+    ])['location'] === 'ModoOrquestista/Orquestista',
+        'Una cuenta debe poder ingresar al rehabilitar uno de sus vínculos.');
+
+    $pdo->exec("INSERT INTO empresas (idEmpresa, nombreEmpresa, duenoEmpresa, inicio, habilitado)
+        VALUES (32, 'Pendiente', 'Dueño', 1, 1)");
+    $pdo->exec("INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo, habilitado)
+        VALUES (32, $idSinEmpresa, 1, 0)");
+    foreach (['manual', 'automatico'] as $ingreso) {
+        $cookies = [];
+        $inicioDeshabilitado = ['id' => cifrarStartup('32')];
+        $formulario = $request($inicioDeshabilitado);
+        $resultado = $request($inicioDeshabilitado, post: [
+            'nombreEmpresa' => 'Pendiente', 'paisTelefono' => 'PE', 'telefonoContacto' => '999888777',
+            'correoCuenta' => 'sinempresa@example.test', 'pwd' => 'ClaveSinEmpresa123!',
+            'pwdConfirmacion' => 'ClaveSinEmpresa123!',
+            'ingreso' => $ingreso, 'csrf' => $csrf($formulario),
+        ]);
+        comprobarStartup($resultado['status'] === 422
+            && str_contains($resultado['body'], 'vinculacion con esta empresa esta deshabilitada')
+            && (int) $pdo->query('SELECT inicio FROM empresas WHERE idEmpresa = 32')->fetchColumn() === 1,
+            'Startup no debe completar ni reactivar un vínculo deshabilitado.');
+    }
 
     $pdo->exec('DROP TABLE intentos_login');
     $getSinControl = ['id' => cifrarStartup('11')];

@@ -1,0 +1,152 @@
+INSTRUCCIONES: MENSAJES FLOTANTES AL REGISTRAR O ACTUALIZAR
+
+OBJETIVO
+
+Implementar en OpenDoors_V2 el aviso flotante que usa el proyecto
+ProgramaAdministradorDeSIM al completar o cancelar acciones de registro
+y actualizacion. Es una notificacion temporal, no un menu de opciones
+ni el popup que pide confirmar una operacion.
+
+Antes de editar, revisar las instrucciones y los componentes existentes
+de OpenDoors_V2. Reutilizar su infraestructura de avisos si ya existe y
+adaptarla al comportamiento descrito aqui. No sustituir formularios,
+permisos, consultas ni reglas de negocio para incorporar la notificacion.
+
+REFERENCIAS DEL PROYECTO ADMINISTRADOR
+
+Raiz:
+C:\Users\hecto\OneDrive\Desktop\Proyecto Completo OpenDoors_V2\ProgramaAdministradorDeSIM
+
+Archivos relativos a esa raiz:
+- Recursos\css\notificacion.css: apariencia y animacion exactas del aviso.
+- Modulos\Negocio\Nucleo\crearModulo.php: ejemplo de exito posterior al
+  guardado, aviso rojo al cancelar y errores independientes del aviso.
+- Modulos\Negocio\Nucleo\cerrarSesionesCuenta.php y editarCuenta.php:
+  ejemplo de aviso de sesion consumido tras una redireccion.
+- util\Interfaz\README.txt: diferencia entre confirmacion y notificacion.
+
+No usar las rutas antiguas Modulos\Empresas: ahora la carpeta es Negocio.
+Estas referencias son para consultar durante el desarrollo. OpenDoors_V2
+debe funcionar por si solo, sin incluir archivos del administrador ni
+depender de su ubicacion en disco en tiempo de ejecucion.
+
+ASPECTO Y TIEMPOS
+
+- Posicion fija, centrado horizontalmente, a 20 px del borde inferior
+  de la ventana donde se renderiza.
+- Fondo verde #216239 para una accion completada.
+- Fondo rojo #a32121 para una accion cancelada por el usuario.
+- Texto blanco, centrado; padding 14 px vertical y 20 px horizontal.
+- Bordes redondeados de 6 px y sombra 0 3px 12px #0003.
+- Ancho maximo calc(100% - 32px), compatible con pantallas pequenas.
+- z-index de referencia: 1000. Revisar las capas existentes para no
+  interferir con los dialogos del proyecto.
+- No debe bloquear clics: pointer-events: none.
+- Duracion total: 4 segundos. Sube durante 0,5 segundos, permanece visible
+  3 segundos y baja durante 0,5 segundos. No son 4 segundos mas la animacion.
+
+CSS DE REFERENCIA
+
+.notificacion {
+    position: fixed;
+    z-index: 1000;
+    bottom: 20px;
+    left: 50%;
+    max-width: calc(100% - 32px);
+    padding: 14px 20px;
+    border-radius: 6px;
+    background: #216239;
+    color: white;
+    box-shadow: 0 3px 12px #0003;
+    text-align: center;
+    transform: translate(-50%, calc(100% + 20px));
+    animation: notificacion-deslizar 4s ease forwards;
+    pointer-events: none;
+}
+
+.notificacion.cancelada { background: #a32121; }
+
+@keyframes notificacion-deslizar {
+    0% { transform: translate(-50%, calc(100% + 20px)); visibility: visible; }
+    12.5%, 87.5% { transform: translate(-50%, 0); visibility: visible; }
+    100% { transform: translate(-50%, calc(100% + 20px)); visibility: hidden; }
+}
+
+Integrar este estilo en un recurso compartido de OpenDoors_V2, siguiendo
+su organizacion real. Si las clases ya existen, evitar duplicarlas o
+sobrescribir estilos ajenos sin revisar sus usos.
+
+CUANDO MOSTRAR EL MENSAJE
+
+1. Registro completado:
+   Mostrar el aviso verde solo despues de que el servidor confirme que
+   se guardo el registro y, si hay una transaccion, despues del commit.
+   Ejemplo: "Registro realizado correctamente."
+
+2. Actualizacion completada:
+   Mostrar el aviso verde solo cuando el resultado de la operacion sea
+   satisfactorio segun las reglas existentes.
+   Ejemplo: "Actualizacion realizada correctamente."
+   Si no hubo cambios, comunicarlo como tal; no afirmar que se actualizo.
+
+3. Cancelacion:
+   Cuando el usuario cancele expresamente la accion, no escribir en la BD
+   y mostrar un aviso rojo con las clases "notificacion cancelada".
+   Ejemplo: "Actualizacion cancelada."
+   No interpretar como cancelacion un fallo de red o del servidor.
+
+4. Error:
+   No mostrar un aviso de exito si falla la validacion, la autorizacion,
+   la consulta, la transaccion o existe un conflicto de actualizacion.
+   Conservar los errores visibles y el registro de errores del proyecto.
+   No reemplazar un error importante por un mensaje que desaparece a los
+   4 segundos ni exponer detalles SQL o informacion sensible.
+
+INTEGRACION CON PHP Y JAVASCRIPT
+
+- El HTML del aviso usa role="status" para anunciarlo sin mover el foco.
+  Ejemplo de exito:
+  <div class="notificacion" role="status">Registro realizado correctamente.</div>
+  Ejemplo de cancelacion:
+  <div class="notificacion cancelada" role="status">Registro cancelado.</div>
+- Para formularios con redireccion, conservar POST/redireccion/GET.
+  Guardar un aviso breve en la sesion despues del resultado confirmado;
+  leerlo y eliminarlo en el GET de destino para mostrarlo una sola vez.
+  Usar una clave o contexto que evite mostrarlo en una pantalla ajena.
+- No basar el exito solo en parametros como ?guardado=1: cualquiera puede
+  escribir esa URL sin haber completado una operacion.
+- Para acciones con fetch/AJAX, esperar la respuesta satisfactoria real
+  del servidor y comprobar su resultado antes de mostrar el aviso.
+- Escapar texto dinamico en PHP con htmlspecialchars y usar textContent,
+  no innerHTML, para mensajes construidos en JavaScript.
+- Reutilizar un mecanismo compartido sencillo; evitar copiar la misma
+  implementacion en cada formulario.
+- Si llega otro aviso mientras hay uno visible, reemplazar el anterior
+  y reiniciar la animacion; no acumular mensajes superpuestos.
+- Puede retirarse el nodo al terminar animationend. El CSS de referencia
+  tambien lo deja oculto al finalizar aunque no se ejecute JavaScript.
+- Mantener las rutas de recursos correctas para paginas en subcarpetas.
+  Si la pagina vive en un iframe, el aviso queda dentro de ese iframe,
+  como en el administrador. No modificar el documento padre ni introducir
+  comunicacion entre ventanas sin una necesidad definida.
+- No cambiar el mecanismo de confirmacion previa ni omitir CSRF,
+  autorizacion, validacion o deteccion de conflictos para mostrar avisos.
+- No requiere cambios de esquema ni instalar dependencias nuevas.
+
+VERIFICACION Y ENTREGA
+
+Usar bases de prueba o copias aisladas, nunca registros reales.
+
+- Registro y actualizacion correctos: un solo aviso verde, despues de
+  confirmar el guardado; los datos realmente quedan persistidos.
+- Cancelar: aviso rojo y ninguna escritura.
+- Error o conflicto: ningun aviso de exito y error explicito.
+- Recargar despues de la redireccion no repite el aviso ni el POST.
+- Comprobar posicion, colores y tiempos: 0,5 + 3 + 0,5 segundos.
+- Comprobar pantalla pequena, mensajes largos y avisos consecutivos.
+- El aviso no roba el foco ni impide usar los controles de la pagina.
+- Validar las rutas CSS y el comportamiento en las paginas embebidas
+  donde aplique. La notificacion no debe provocar consultas adicionales.
+- Ejecutar la validacion PHP y las pruebas pertinentes del proyecto.
+- Informar los archivos y flujos adaptados, las pruebas realizadas y
+  cualquier limitacion. No afirmar que una operacion funciono sin probarla.
