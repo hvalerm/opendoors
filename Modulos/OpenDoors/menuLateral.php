@@ -21,8 +21,14 @@ return static function (array $modulo, string $nombreWeb): array {
             ['Lugares', $lugares, null, 'locales', $iconoLugares, 'Sin lugares',
                 'opendoors-lugares-' . $idEmpresa],
             ['Accesos', [
-                ['Crear', null, 'OpenDoors/Accesos/SeleccionarLocalAcceso'], ['Listar (y editar)', null, 'OpenDoors/Accesos/listarAccesos', 'listar'], ['Habilitar/Deshabilitar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar', 'revocar'],
-                ['Eliminar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar', 'eliminar'],
+                ['Crear', null, 'OpenDoors/Accesos/SeleccionarLocalAcceso', 'crear',
+                    'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'],
+                ['Listar (y editar)', null, 'OpenDoors/Accesos/listarAccesos', 'listar',
+                    'M3 5h2v2H3zm4 0h14v2H7zM3 11h2v2H3zm4 0h14v2H7zM3 17h2v2H3zm4 0h9v2H7z'],
+                ['Habilitar/Deshabilitar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar', 'revocar',
+                    'M7 6h10a6 6 0 1 1 0 12H7A6 6 0 0 1 7 6zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+                ['Eliminar', null, 'OpenDoors/Accesos/busquedaAccesoRevocar?modo=eliminar', 'eliminar',
+                    'M9 3h6l1 2h4v2H4V5h4zm-3 5h12l-1 12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zm4 2v9h2v-9zm4 0v9h2v-9z'],
             ], null, 'accesos', 'M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'],
             ['Dispositivos', [
                 ['Ver estado', null, 'OpenDoors/Microcontroladores/verEstado'], ['Ver actividad', null, 'OpenDoors/Microcontroladores/verActividad'],

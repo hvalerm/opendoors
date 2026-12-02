@@ -1408,6 +1408,13 @@ PHP);
         && str_contains($response['body'], '<span class="label">Habilitar/Deshabilitar</span>')
         && str_contains($response['body'], '<span class="label">Local del anfitrion</span>'),
         'No muestra OpenDoors con sus opciones antes de los demas modulos.');
+    foreach (['crear' => 'Crear', 'listar' => 'Listar \\(y editar\\)',
+        'revocar' => 'Habilitar/Deshabilitar', 'eliminar' => 'Eliminar'] as $clave => $etiqueta) {
+        comprobarStartup(preg_match('~<a href="\\?seccion=empresa-3/puertas-prueba/accesos/' . $clave
+            . '"[^>]*><svg class="ico"[^>]*><path d="[^"]+"/></svg><span class="label">'
+            . $etiqueta . '</span></a>~', $response['body']) === 1,
+            'Cada opción de Accesos debe mostrar su icono junto al texto.');
+    }
     $response = $request(['seccion' => 'empresa-3/puertas-prueba/accesos/revocar'], $panel);
     comprobarStartup(str_contains($response['body'], '<strong>Empresa actualizada › Puertas &amp; &lt;Prueba&gt; › Accesos › Habilitar/Deshabilitar</strong>')
         && str_contains($response['body'], 'OpenDoors/Accesos/busquedaAccesoRevocar?empresa=3&amp;embed=1'),
