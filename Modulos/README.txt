@@ -73,9 +73,10 @@ UTILIDADES GENERALES
 Las implementaciones comunes estan agrupadas en util\BaseDatos, Correo,
 Configuracion, Cuentas, Seguridad y Soporte. La configuracion de
 la URL publica se configura mediante la variable de entorno obligatoria
-URL_BASE, por ejemplo https://opendoors.onrender.com o
-http://localhost/OpenDoors_V2. Debe incluir http:// o https://, sin
-credenciales, parametros ni fragmento. util\Configuracion\DatosWeb.php construye
+URL_BASE, por ejemplo opendoors.onrender.com o http://localhost/OpenDoors_V2.
+Si no incluye protocolo, se usa https://; un http:// o https:// explicito se
+conserva. No admite credenciales, parametros ni fragmento.
+util\Configuracion\DatosWeb.php construye
 las rutas a partir de ella y elimina la barra final. Las conexiones
 de empresas, OpenDoors y GESTALO usan UTC (+00:00). Las fechas existentes deben
 adaptarse antes de utilizar esta configuracion; no se convierten solas.

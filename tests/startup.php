@@ -47,7 +47,7 @@ try {
             && $errorConfiguracion->getMessage() === 'Falta la variable de entorno URL_BASE.',
             'Debe indicar que falta URL_BASE.');
     }
-    foreach (['puertas.example.test/instalacion', 'ftp://puertas.example.test', 'https://puertas.example.test/?a=1'] as $urlInvalida) {
+    foreach (['/instalacion', 'ftp://puertas.example.test', 'https://puertas.example.test/?a=1'] as $urlInvalida) {
         putenv('URL_BASE=' . $urlInvalida);
         $errorConfiguracion = null;
         try {
@@ -57,13 +57,24 @@ try {
         }
         comprobarStartup($errorConfiguracion !== null
             && str_contains($errorConfiguracion->getMessage(), 'URL_BASE debe ser una URL absoluta'),
-            'Debe rechazar una URL base relativa o incompatible.');
+            'Debe rechazar una URL base incompatible.');
     }
-    putenv('URL_BASE=https://puertas.example.test/instalacion/');
+    foreach ([
+        'http://localhost:8080/OpenDoors_V2/' => 'http://localhost:8080/OpenDoors_V2',
+        'https://puertas.example.test/instalacion/' => 'https://puertas.example.test/instalacion',
+        '//puertas.example.test/instalacion/' => 'https://puertas.example.test/instalacion',
+        'puertas.example.test:8443/instalacion/' => 'https://puertas.example.test:8443/instalacion',
+    ] as $configurada => $esperada) {
+        putenv('URL_BASE=' . $configurada);
+        require $root . '/util/Configuracion/DatosWeb.php';
+        comprobarStartup($urlBase === $esperada && $urlLogin === $esperada . '/login',
+            'La URL base debe conservar HTTP o HTTPS, o agregar HTTPS cuando falte.');
+    }
+    putenv('URL_BASE=puertas.example.test/instalacion/');
     require $root . '/util/Configuracion/DatosWeb.php';
     comprobarStartup($urlBase === 'https://puertas.example.test/instalacion'
         && $urlLogin === 'https://puertas.example.test/instalacion/login',
-        'La URL base de entorno debe conservar la ruta y eliminar la barra final.');
+        'La URL base sin protocolo debe usar HTTPS, conservar la ruta y eliminar la barra final.');
     foreach (['Startup/startup.php', 'Startup/configuracionInicial.php', 'index.php', 'licencia_expirada.php', 'accesoPuerta.php', 'login.php', 'logout.php', 'nueva_password.php',
         'util/Seguridad/enc.php', 'util/Seguridad/verificar.php', 'util/Seguridad/seguridad.php', 'util/Seguridad/modulos.php', 'util/Seguridad/intentos_login.php',
         'util/Seguridad/sesion_persistente.php',

@@ -8,6 +8,11 @@ $urlBase = getenv('URL_BASE');
 if ($urlBase === false || trim($urlBase) === '') {
     throw new RuntimeException('Falta la variable de entorno URL_BASE.');
 }
+if (str_starts_with($urlBase, '//')) {
+    $urlBase = 'https:' . $urlBase;
+} elseif (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $urlBase)) {
+    $urlBase = 'https://' . $urlBase;
+}
 $partesUrlBase = parse_url($urlBase);
 if (!filter_var($urlBase, FILTER_VALIDATE_URL) || $partesUrlBase === false
     || !in_array(strtolower($partesUrlBase['scheme'] ?? ''), ['http', 'https'], true)
