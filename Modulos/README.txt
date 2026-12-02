@@ -35,7 +35,8 @@ La funcion devuelve un arreglo con:
 - guia opcional: ruta absoluta a un fragmento PHP para la pagina de inicio.
 
 Cada hijo es [titulo, hijos, pagina, clave, icono SVG, mensaje de lista
-vacia, ID de lista]; los ultimos campos son opcionales. Una pagina puede
+vacia, ID de lista, icono SVG de elementos dinamicos]; los ultimos campos
+son opcionales. El icono dinamico se expone en data-lista-icono. Una pagina puede
 apuntar a ../Modulos/Nombre/Nucleo/pagina.php o a Configuracion. Se muestra
 en un iframe y se le agrega embed=1. Las claves de navegacion deben ser
 unicas. Veanse OpenDoors\menuLateral.php y GESTALO\menuLateral.php.

@@ -1383,6 +1383,11 @@ PHP);
         && str_contains($panelLocales['body'], 'data-lista-modulo="empresa-3/puertas-prueba/locales"')
         && !str_contains($panelLocales['body'], 'seccion=empresa-3/puertas-prueba/locales/local-3'),
         'El local eliminado no debe aparecer en el menú lateral ni en su actualización embebida.');
+    comprobarStartup(preg_match('~data-lista-id="opendoors-lugares-3" data-lista-icono="([^"]+)"~', $panelLocales['body'], $iconoLista) === 1
+        && preg_match('~href="\\?seccion=empresa-3/puertas-prueba/locales/local-4"[^>]*><svg class="ico"[^>]*><path d="([^"]+)"/></svg><span class="label">Local &lt;especial&gt;</span>~',
+            $panelLocales['body'], $iconoLocal) === 1
+        && $iconoLista[1] === $iconoLocal[1],
+        'Los locales y la actualización dinámica deben usar el mismo icono de ubicación.');
     $restauradoConfig = $request(['id' => '3'], $editarConfig, post: [
         'csrf' => $csrf($editadoConfig), 'nombreLocal' => 'Local del anfitrion',
         'direccionLocal' => 'Direccion del anfitrion', 'zonaHoraria' => 'America/Guayaquil', 'eliminado' => '0',

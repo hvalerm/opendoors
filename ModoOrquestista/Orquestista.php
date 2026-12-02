@@ -194,6 +194,9 @@ function renderItems(array $items, string $prefix, array $labels, int $depth, ar
             $abierto = str_starts_with($actual, $clave . '/');
             $atributoLista = $listaDinamica !== null
                 ? ' data-lista-modulo="' . $h($clave) . '" data-lista-id="' . $h($item[6] ?? '') . '"' : '';
+            if ($listaDinamica !== null && isset($item[7])) {
+                $atributoLista .= ' data-lista-icono="' . $h($item[7]) . '"';
+            }
             $contenido = $listaDinamica !== null && !$item[1]
                 ? '<li class="sub-vacio">' . $h($listaDinamica) . '</li>'
                 : renderItems($item[1], $clave, $ruta, $depth + 1, $validas, $actual, $h);

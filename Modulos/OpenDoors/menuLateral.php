@@ -7,9 +7,10 @@ return static function (array $modulo, string $nombreWeb): array {
          WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
     );
     $stmt->execute([$idEmpresa]);
+    $iconoLocal = 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z';
     $lugares = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $local) {
-        $lugares[] = [$local['nombreLocal'], null, 'OpenDoors/Locales/localSeleccionado?id=' . $local['idLocal'], 'local-' . $local['idLocal']];
+        $lugares[] = [$local['nombreLocal'], null, 'OpenDoors/Locales/localSeleccionado?id=' . $local['idLocal'], 'local-' . $local['idLocal'], $iconoLocal];
     }
 
     $icono = 'M5 3h14v18H5zm9 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2z';
@@ -19,7 +20,7 @@ return static function (array $modulo, string $nombreWeb): array {
         'principal' => [$nombreWeb, $icono, [
             ['Dashboard', null, 'OpenDoors/Dashboard/resumen', 'dashboard', 'M3 3h8v10H3zm10 0h8v6h-8zM3 15h8v6H3zm10-4h8v10h-8z'],
             ['Lugares', $lugares, null, 'locales', $iconoLugares, 'Sin lugares',
-                'opendoors-lugares-' . $idEmpresa],
+                'opendoors-lugares-' . $idEmpresa, $iconoLocal],
             ['Accesos', [
                 ['Crear', null, 'OpenDoors/Accesos/SeleccionarLocalAcceso', 'crear',
                     'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'],

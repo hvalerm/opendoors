@@ -18,7 +18,15 @@ window.addEventListener('message', function (evento) {
         enlace.style.setProperty('--d', '3');
         etiqueta.className = 'label';
         etiqueta.textContent = local.nombre;
-        enlace.append(etiqueta);
+        var icono = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        var trazo = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        icono.setAttribute('class', 'ico');
+        icono.setAttribute('viewBox', '0 0 24 24');
+        icono.setAttribute('fill-rule', 'evenodd');
+        icono.setAttribute('aria-hidden', 'true');
+        trazo.setAttribute('d', lista.dataset.listaIcono);
+        icono.append(trazo);
+        enlace.append(icono, etiqueta);
         fila.append(enlace);
         return fila;
     });
