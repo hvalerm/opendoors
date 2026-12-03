@@ -92,6 +92,10 @@ acepta mensajes de actualizacion solo del iframe y origen esperados.
 Al abrir una puerta desde el local, la confirmacion se carga en un iframe
 interno debajo del estado del dispositivo; al terminar, Cerrar diálogo oculta
 ese espacio mediante un mensaje validado por origen y ventana emisora.
+La ficha sincroniza Accionar, Abrir puerta y Anular apertura con el estado
+confirmado: mientras hay una solicitud pendiente no permite emitir otra orden,
+pero mantiene disponible la anulacion. La anulacion se envia en segundo plano
+y el iframe notifica los cambios de estado al local.
 Consultar los menus de ambos modulos y Orquestista.php antes de cambiar el
 contrato, las rutas o la navegacion multiempresa.
 
@@ -176,6 +180,9 @@ En la ficha del local, la orden conserva su POST y redireccion al flujo de
 verificacion, pero este se muestra dentro de un iframe para no abandonar la
 pagina. La verificacion sigue consultando el mismo estado; al finalizar,
 Cerrar diálogo oculta el iframe y reactiva la consulta del dispositivo.
+Mientras la orden esta pendiente, la ficha permite anularla sin salir de la
+pagina; al cancelar, ejecutar o resolver la solicitud, los controles se
+sincronizan con el estado del servidor.
 
 Cada orden inicia un proceso PHP CLI temporal para seguir su resultado; no
 hay servicio continuo. Publica estado temporal privado y termina al resolver
@@ -202,3 +209,15 @@ de pruebas OD_TEST_USER y OD_TEST_PASSWORD. Crean y eliminan sus propios
 objetos de prueba. No ejecutarlas contra una base activa. Las suites antiguas
 tests\startup.php, tests\esquema.php y tests\aperturas.php pueden depender de
 fixtures o esquemas anteriores y no sustituyen esas pruebas de vistas.
+
+PUBLICACION
+-----------
+Cuando el usuario indique uno de estos disparadores, ejecutar primero el
+cambio de remoto y, solo despues, el bloque de add, commit y push indicado:
+
+- "push prueba" o "push p":
+  git remote set-url origin https://github.com/hvalerm/p.git
+  git add .; git commit -m "Actualizacion"; git push --force -u origin main;
+- "push produccion" o "push prod":
+  git remote set-url origin https://github.com/hvalerm/opendoors.git
+  git add .; git commit -m "Actualizacion"; git push --force -u origin main;

@@ -8,6 +8,11 @@
         var controller = null;
         var enviando = false;
         var ventana = window;
+        var formAnular = document.getElementById('formAnular');
+        var btnAnular = formAnular ? formAnular.querySelector('button[type="submit"]') : null;
+        var estadoAccionar = document.getElementById('estadoAccionar');
+        var aperturaPendiente = estadoAccionar && estadoAccionar.dataset.estadoApertura === 'pendiente';
+        var anulando = false;
         var confirmacion = document.getElementById('confirmacionApertura');
         var frameConfirmacion = document.getElementById('confirmacionAperturaFrame');
         var cargaConfirmacion = document.getElementById('confirmacionCargando');
@@ -24,7 +29,7 @@
         }
 
         function mostrar(valido, mensaje, comprobando) {
-            btn.disabled = !valido;
+            btn.disabled = !valido || aperturaPendiente || enviando;
             textoAviso.textContent = mensaje;
             aviso.hidden = !mensaje;
             if (aviso.hasAttribute('data-color-estado')) {
@@ -41,6 +46,23 @@
             btn.disabled = true;
         }
 
+        function actualizarEstadoApertura(estado) {
+            if (!estadoAccionar) return;
+            var pendiente = estado === 'pendiente';
+            var solicitando = estado === 'solicitando';
+            aperturaPendiente = pendiente;
+            estadoAccionar.textContent = pendiente ? 'Activado (puerta solicitada)'
+                : (solicitando ? 'Solicitando apertura...' : 'Inactivo');
+            estadoAccionar.dataset.estadoApertura = pendiente ? 'pendiente'
+                : (solicitando ? 'solicitando' : 'sin_solicitud');
+            if (btnAnular) {
+                btnAnular.disabled = !pendiente || anulando;
+            }
+            if (pendiente || solicitando) {
+                btn.disabled = true;
+            }
+        }
+
         function cerrarConfirmacion() {
             esperandoConfirmacion = false;
             confirmacion.hidden = true;
@@ -53,6 +75,7 @@
 
         function mostrarErrorApertura(mensaje) {
             errorApertura.textContent = mensaje || 'No se pudo completar la apertura. Inténtalo nuevamente.';
+            errorApertura.classList.add('error');
             errorApertura.hidden = false;
             cerrarConfirmacion();
         }
@@ -81,10 +104,56 @@
             window.addEventListener('message', function (event) {
                 if (event.origin !== window.location.origin
                     || event.source !== frameConfirmacion.contentWindow
-                    || !event.data
-                    || event.data.type !== 'opendoors:cerrarDialogo') return;
-                errorApertura.hidden = true;
-                cerrarConfirmacion();
+                    || !event.data) return;
+                if (event.data.type === 'opendoors:estadoApertura'
+                    && ['pendiente', 'exitosa', 'fallida', 'cancelada', 'sin_solicitud'].includes(event.data.estado)) {
+                    actualizarEstadoApertura(event.data.estado);
+                } else if (event.data.type === 'opendoors:cerrarDialogo') {
+                    errorApertura.hidden = true;
+                    cerrarConfirmacion();
+                }
+            });
+        }
+
+        if (formAnular && btnAnular && errorApertura) {
+            formAnular.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (anulando) return;
+                anulando = true;
+                btnAnular.disabled = true;
+                try {
+                    var respuesta = await fetch(window.location.href, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new URLSearchParams(new FormData(formAnular)),
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    var datos = await respuesta.json();
+                    if (typeof datos.aperturaPendiente === 'boolean') {
+                        actualizarEstadoApertura(datos.aperturaPendiente ? 'pendiente' : (datos.estado || 'sin_solicitud'));
+                    }
+                    if (!respuesta.ok || datos.ok !== true) {
+                        errorApertura.textContent = datos.mensaje || 'No se pudo anular la apertura.';
+                        errorApertura.classList.add('error');
+                        errorApertura.hidden = false;
+                        return;
+                    }
+                    errorApertura.textContent = datos.mensaje;
+                    errorApertura.classList.remove('error');
+                    errorApertura.hidden = false;
+                } catch (error) {
+                    errorApertura.textContent = 'No se pudo anular la apertura. Revisa tu conexión e inténtalo nuevamente.';
+                    errorApertura.classList.add('error');
+                    errorApertura.hidden = false;
+                } finally {
+                    anulando = false;
+                    btnAnular.disabled = !aperturaPendiente;
+                    if (!enviando) consultar();
+                }
             });
         }
 
@@ -114,6 +183,9 @@
                 }
                 if (!res.ok) throw new Error('No se pudo consultar el estado.');
                 if (!actual.signal.aborted && visible() && !enviando) {
+                    if (typeof estado.aperturaPendiente === 'boolean') {
+                        actualizarEstadoApertura(estado.aperturaPendiente ? 'pendiente' : 'sin_solicitud');
+                    }
                     mostrar(estado.valido === true, estado.mensaje || '');
                 }
             } catch (error) {
@@ -151,6 +223,7 @@
             detener();
             btn.textContent = 'Abriendo puerta...';
             if (confirmacion && frameConfirmacion && cargaConfirmacion && errorApertura) {
+                actualizarEstadoApertura('solicitando');
                 esperandoConfirmacion = true;
                 form.target = frameConfirmacion.name;
                 errorApertura.hidden = true;

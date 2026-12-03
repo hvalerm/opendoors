@@ -250,10 +250,9 @@ $urlSoporte = $telefonoSoporte !== null
                 <?php endif; ?>
                 <button type="button" class="cerrar" id="cerrarVentana" hidden>Cerrar ventana</button>
                 <p class="aviso-cierre" id="avisoCierre" role="status" hidden>Tu navegador no permite cerrar esta ventana automáticamente. Ciérrala desde el navegador.</p>
-            <?php elseif ($embed): ?>
-                <button type="button" class="cerrar" id="cerrarDialogo" hidden>Cerrar diálogo</button>
             <?php else: ?>
-                <a class="volver" href="<?= $h($urlVolver) ?>">Volver al local</a>
+                <button type="button" class="cerrar" id="cerrarDialogo" hidden>Cerrar diálogo</button>
+                <a class="volver" id="volverLocal" href="<?= $h($urlVolver) ?>">Volver al local</a>
             <?php endif; ?>
         <?php endif; ?>
     </section>
@@ -273,7 +272,15 @@ $urlSoporte = $telefonoSoporte !== null
             var estadoInicial = <?= json_encode($estadoApertura, JSON_HEX_TAG) ?>;
             var limite = Date.now() + estadoInicial.segundos_restantes * 1000;
             var finalizado = false;
+            var ultimoEstadoNotificado = null;
             var timerCuentaRegresiva;
+            function notificarEstadoApertura(resultado) {
+                if (resultado === ultimoEstadoNotificado) return;
+                ultimoEstadoNotificado = resultado;
+                <?php if (!$esHuesped && $embed): ?>
+                window.parent.postMessage({ type: 'opendoors:estadoApertura', estado: resultado }, window.location.origin);
+                <?php endif; ?>
+            }
             <?php if ($esHuesped): ?>
             var cerrarVentana = document.getElementById('cerrarVentana');
             var avisoCierre = document.getElementById('avisoCierre');
@@ -282,11 +289,16 @@ $urlSoporte = $telefonoSoporte !== null
                 window.close();
                 setTimeout(function () { avisoCierre.hidden = false; }, 300);
             });
-            <?php elseif ($embed): ?>
+            <?php else: ?>
             var cerrarDialogo = document.getElementById('cerrarDialogo');
-            cerrarDialogo.addEventListener('click', function () {
-                window.parent.postMessage({ type: 'opendoors:cerrarDialogo' }, window.location.origin);
-            });
+            var volverLocal = document.getElementById('volverLocal');
+            var estaEnDialogo = window.parent !== window;
+            if (estaEnDialogo) {
+                volverLocal.hidden = true;
+                cerrarDialogo.addEventListener('click', function () {
+                    window.parent.postMessage({ type: 'opendoors:cerrarDialogo' }, window.location.origin);
+                });
+            }
             <?php endif; ?>
 
             function mostrar(clase, cara, mensaje) {
@@ -299,6 +311,7 @@ $urlSoporte = $telefonoSoporte !== null
             function terminar(resultado) {
                 if (finalizado) return;
                 finalizado = true;
+                notificarEstadoApertura(resultado);
                 clearInterval(timerCuentaRegresiva);
                 cuentaRegresiva.hidden = true;
                 if (resultado === 'exitosa') {
@@ -320,8 +333,8 @@ $urlSoporte = $telefonoSoporte !== null
                     if (resultado === 'cancelada' && reintentar) reintentar.hidden = false;
                     <?php endif; ?>
                 }
-                <?php if (!$esHuesped && $embed): ?>
-                cerrarDialogo.hidden = false;
+                <?php if (!$esHuesped): ?>
+                if (estaEnDialogo) cerrarDialogo.hidden = false;
                 <?php endif; ?>
             }
 
@@ -348,6 +361,7 @@ $urlSoporte = $telefonoSoporte !== null
                     }
                     if (!respuesta.ok) throw new Error('No se pudo consultar el estado de la puerta.');
                     if (datos.estado === 'pendiente') {
+                        notificarEstadoApertura('pendiente');
                         limite = Date.now() + datos.segundos_restantes * 1000;
                         actualizarCuentaRegresiva();
                     } else if (['exitosa', 'fallida', 'cancelada', 'sin_solicitud'].includes(datos.estado)) {
@@ -368,6 +382,7 @@ $urlSoporte = $telefonoSoporte !== null
 
             actualizarCuentaRegresiva();
             timerCuentaRegresiva = setInterval(actualizarCuentaRegresiva, 250);
+            notificarEstadoApertura(estadoInicial.estado);
             if (estadoInicial.estado === 'pendiente') {
                 consultar();
             } else {

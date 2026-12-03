@@ -306,7 +306,7 @@ recFin();
     comprobarStartup($ready, 'El servidor de pruebas no responde.');
     $cookies = [];
     $request = function (array $get, string $entry = 'Startup/startup', string $mode = '',
-        ?array $post = null) use ($address, &$cookies): array {
+        ?array $post = null, array $additionalHeaders = []) use ($address, &$cookies): array {
         $headers = ['User-Agent: OpenDoorsStartupTest', 'X-Startup-Test-Mode: ' . $mode];
         if ($cookies) {
             $headers[] = 'Cookie: ' . implode('; ', array_map(
@@ -314,6 +314,9 @@ recFin();
         }
         if ($post !== null) {
             $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+        }
+        if ($additionalHeaders) {
+            array_push($headers, ...$additionalHeaders);
         }
         $context = stream_context_create(['http' => [
             'method' => $post === null ? 'GET' : 'POST',
@@ -1631,14 +1634,25 @@ PHP);
     comprobarStartup($response['status'] === 302, 'No emite la apertura manual con seguimiento.');
     $solicitudCancelada = [];
     parse_str((string) parse_url($response['location'], PHP_URL_QUERY), $solicitudCancelada);
+    $formPendiente = $request(['id' => '3'], $localApertura);
+    comprobarStartup(str_contains($formPendiente['body'], '<dd id="estadoAccionar" data-estado-apertura="pendiente">Activado (puerta solicitada)</dd>')
+        && preg_match('~<button[^>]*id="btnAbrir"[^>]*disabled[^>]*>Abrir puerta</button>~', $formPendiente['body']) === 1
+        && preg_match('~<button[^>]*id="btnAnular"[^>]*>Anular apertura de puerta</button>~', $formPendiente['body']) === 1,
+        'La ficha debe reflejar la apertura pendiente y permitir anularla.');
     comprobarStartup($request(['id' => '3'], $localApertura, post: $postApertura)['status'] === 409,
         'Una segunda apertura pisa el seguimiento de una solicitud pendiente.');
     $response = $request(['id' => '3'], $localApertura,
-        post: array_replace($postApertura, ['accion' => 'anular_apertura']));
-    comprobarStartup(str_contains($response['body'], 'fue anulada')
+        post: array_replace($postApertura, ['accion' => 'anular_apertura']),
+        additionalHeaders: ['X-Requested-With: XMLHttpRequest']);
+    $datosAnulacion = json_decode($response['body'], true);
+    comprobarStartup($response['status'] === 200
+        && ($datosAnulacion['ok'] ?? false) === true
+        && ($datosAnulacion['estado'] ?? '') === 'cancelada'
+        && ($datosAnulacion['aperturaPendiente'] ?? true) === false
+        && str_contains($response['body'], 'fue anulada')
         && $pdo->query('SELECT cantidadAperturasExitosas, cantidadAperturasFallidas, ultimaApertura
             FROM microcontroladores WHERE idLocal = 3 ORDER BY idMicrocontrolador')->fetchAll(PDO::FETCH_ASSOC) === $antesCancelar,
-        'La anulacion manual modifica los contadores o ultima apertura.');
+        'La anulacion AJAX modifica los contadores o ultima apertura.');
     $response = $request($solicitudCancelada + ['estado' => '1'], 'ModoOrquestista/OpenDoors/puertaAccionada');
     comprobarStartup((json_decode($response['body'], true)['estado'] ?? '') === 'cancelada',
         'La pantalla confunde una anulacion manual con una apertura exitosa.');

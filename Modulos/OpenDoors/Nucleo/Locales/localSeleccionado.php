@@ -18,6 +18,7 @@ $local = null;
 $estadoDispositivo = null;
 $mensajeDispositivoActivo = 'El dispositivo de apertura está activo.';
 $consultaEstado = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'estado_dispositivo';
+$solicitudAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
@@ -52,6 +53,7 @@ try {
             'mensaje' => !$local ? 'El local ya no está disponible.'
                 : (!$local['habilitado'] ? 'El local está deshabilitado.'
                     : ($valido ? $mensajeDispositivoActivo : mensajeEstadoDispositivo($estadoDispositivo))),
+            'aperturaPendiente' => (bool) ($local && (int) $local['accionar'] === 1),
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -78,7 +80,7 @@ try {
                 $idSolicitud = emitirSolicitudApertura($pdo, (int) $local['id_local'], $idEmpresa);
                 iniciarSeguimientoApertura((int) $local['id_local'], $idEmpresa, $idSolicitud);
                 $pdo->commit();
-                header('Location: ' . urlEmpresaOpenDoors('../puertaAccionada?id=' . $local['id_local'] . '&solicitud=' . $idSolicitud . ($embed ? '&embed=1' : ''), $idEmpresa));
+                header('Location: ' . urlEmpresaOpenDoors('../puertaAccionada?id=' . $local['id_local'] . '&solicitud=' . $idSolicitud . '&embed=1', $idEmpresa));
                 exit;
             }
         } elseif (($_POST['accion'] ?? '') === 'anular_apertura') {
@@ -125,6 +127,22 @@ try {
     }
     $mensaje = 'No se pudo completar la operación. Inténtalo más tarde.';
     $esError = true;
+}
+if ($solicitudAjax && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'anular_apertura') {
+    $aperturaPendiente = $local && (int) $local['accionar'] === 1;
+    if (!$local && !$mensaje) {
+        $mensaje = 'El local ya no está disponible.';
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode([
+        'ok' => (bool) $local && !$esError,
+        'mensaje' => $mensaje,
+        'estado' => $aperturaPendiente ? 'pendiente'
+            : ($mensaje === 'La apertura de puerta fue anulada.' ? 'cancelada' : 'sin_solicitud'),
+        'aperturaPendiente' => (bool) $aperturaPendiente,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 ?>
 <!DOCTYPE html>
@@ -189,7 +207,7 @@ try {
                 <dt>Dirección</dt><dd><?= $h($local['direccion_local']) ?></dd>
                 <dt>Empresa</dt><dd><?= $h($local['nombre_empresa']) ?></dd>
                 <dt>Zona horaria</dt><dd><?= $h($zonaHoraria . ' | UTC ' . $desfaseUtc) ?></dd>
-                <dt>Accionar</dt><dd><?= $local['accionar'] ? 'Activado (puerta solicitada)' : 'Inactivo' ?></dd>
+                <dt>Accionar</dt><dd id="estadoAccionar" data-estado-apertura="<?= $local['accionar'] ? 'pendiente' : 'sin_solicitud' ?>"><?= $local['accionar'] ? 'Activado (puerta solicitada)' : 'Inactivo' ?></dd>
                 <dt>Habilitado</dt><dd><?= $local['habilitado'] ? 'Sí' : 'No' ?></dd>
             </dl>
             <div class="acciones">
@@ -197,13 +215,13 @@ try {
                     <input type="hidden" name="csrf" value="<?= $h($_SESSION['csrf'] ?? '') ?>">
                     <input type="hidden" name="empresa" value="<?= $idEmpresa ?>">
                     <input type="hidden" name="accion" value="abrir_puerta">
-                    <button type="submit" class="btn" id="btnAbrir" <?= $local['habilitado'] && $estadoDispositivo === 'activo' ? '' : 'disabled' ?>>Abrir puerta</button>
+                    <button type="submit" class="btn" id="btnAbrir" <?= $local['habilitado'] && $estadoDispositivo === 'activo' && !(int) $local['accionar'] ? '' : 'disabled' ?>>Abrir puerta</button>
                 </form>
-                <form method="post" action="">
+                <form method="post" action="" id="formAnular">
                     <input type="hidden" name="csrf" value="<?= $h($_SESSION['csrf'] ?? '') ?>">
                     <input type="hidden" name="empresa" value="<?= $idEmpresa ?>">
                     <input type="hidden" name="accion" value="anular_apertura">
-                    <button type="submit" class="btn peligro" <?= (int) $local['accionar'] === 1 ? '' : 'disabled' ?>>Anular apertura de puerta</button>
+                    <button type="submit" class="btn peligro" id="btnAnular" <?= (int) $local['accionar'] === 1 ? '' : 'disabled' ?>>Anular apertura de puerta</button>
                 </form>
                 <a class="btn secundario" href="<?= $h(urlEmpresaOpenDoors('../Accesos/CrearAccesoLocal?id=' . (int) $local['id_local'] . ($embed ? '&embed=1' : ''), $idEmpresa)) ?>">Crear Acceso</a>
             </div>
