@@ -123,8 +123,10 @@ try {
     $account = $admin->quote($user) . "@'127.0.0.1'";
     $admin->exec("CREATE USER $account IDENTIFIED BY " . $admin->quote($password));
     $userCreated = true;
-    $admin->exec("GRANT SELECT ON `$central`.modulos TO $account");
-    $admin->exec("GRANT SELECT ON `$central`.empresas_modulos TO $account");
+    foreach (['modulos', 'empresas_modulos'] as $table) {
+        $admin->exec("CREATE VIEW `$central`.`v_emp_$table` AS SELECT * FROM `$central`.`$table`");
+        $admin->exec("GRANT SELECT ON `$central`.`v_emp_$table` TO $account");
+    }
     $schema = file_get_contents($sqlRoot . '\\NuevasBD\\Produccion\\opendoors_prod.sql');
     $migration = file_get_contents($sqlRoot . '\\migrarOpenDoors.sql');
     $marker = '-- BEGIN CONTROL DE LICENCIA OPENDOORS';

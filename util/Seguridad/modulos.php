@@ -5,8 +5,8 @@ require_once __DIR__ . '/estado_modulo.php';
 function moduloDisponible(int $idEmpresa, string $nombreModulo): bool
 {
     $stmt = getPDO()->prepare(
-        'SELECT m.nombreModulo FROM empresas_modulos em
-         INNER JOIN modulos m ON m.idModulo = em.idModulo
+        'SELECT m.nombreModulo FROM v_emp_empresas_modulos em
+         INNER JOIN v_emp_modulos m ON m.idModulo = em.idModulo
          WHERE em.idEmpresa = ? AND m.habilitado = 1 AND em.habilitado = 1
            AND CASE WHEN m.nombreModulo = \'OpenDoors\'
                     THEN em.licenciaExpira > CURRENT_TIMESTAMP

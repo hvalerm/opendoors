@@ -1,7 +1,7 @@
 <?php
 function obtenerTelefonoSoporte(PDO $pdo): ?string
 {
-    $telefono = $pdo->query('SELECT telefonoContacto FROM soporte WHERE idSoporte = 1')->fetchColumn();
+    $telefono = $pdo->query('SELECT telefonoContacto FROM v_emp_soporte WHERE idSoporte = 1')->fetchColumn();
     return normalizarTelefonoContacto($telefono);
 }
 

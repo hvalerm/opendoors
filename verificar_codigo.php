@@ -25,9 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo = getPDO();
             $q = $pdo->prepare(
-                'SELECT c.idCuenta FROM cuentas c
+                'SELECT c.idCuenta FROM v_emp_cuentas c
                  WHERE c.correoCuenta = ? AND c.habilitado = 1
-                   AND EXISTS (SELECT 1 FROM empresas_cuentas ec WHERE ec.idCuenta = c.idCuenta)'
+                   AND EXISTS (SELECT 1 FROM v_emp_empresas_cuentas ec WHERE ec.idCuenta = c.idCuenta)'
             );
             $q->execute([$correo]);
             $idCuenta = $q->fetchColumn();
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cuenta = false;
             if ($idCuenta !== false) {
                 $u = $pdo->prepare(
-                    'UPDATE recuperacion_password SET intentos = intentos + 1
+                    'UPDATE v_emp_recuperacion_password SET intentos = intentos + 1
                      WHERE idCuenta = ? AND verificado = 0 AND expira > NOW() AND intentos < ' . REC_MAX_INTENTOS
                 );
                 $u->execute([$idCuenta]);
@@ -45,18 +45,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$cuenta) {
                 if ($idCuenta !== false) {
-                    $pdo->prepare('DELETE FROM recuperacion_password WHERE idCuenta = ? AND verificado = 0')->execute([$idCuenta]);
+                    $pdo->prepare('DELETE FROM v_emp_recuperacion_password WHERE idCuenta = ? AND verificado = 0')->execute([$idCuenta]);
                 }
                 recRedirigir('recuperar_password?vencido=1');
             }
 
-            $q = $pdo->prepare('SELECT codigoHash AS codigo_hash, intentos FROM recuperacion_password WHERE idCuenta = ?');
+            $q = $pdo->prepare('SELECT codigoHash AS codigo_hash, intentos FROM v_emp_recuperacion_password WHERE idCuenta = ?');
             $q->execute([$idCuenta]);
             $fila = $q->fetch();
 
             if ($fila && password_verify($codigo, $fila['codigo_hash'])) {
                 $pdo->prepare(
-                    'UPDATE recuperacion_password SET verificado = 1, expira = DATE_ADD(NOW(), INTERVAL ' . REC_VERIFICADO_MINUTOS . ' MINUTE)
+                    'UPDATE v_emp_recuperacion_password SET verificado = 1, expira = DATE_ADD(NOW(), INTERVAL ' . REC_VERIFICADO_MINUTOS . ' MINUTE)
                      WHERE idCuenta = ?'
                 )->execute([$idCuenta]);
                 session_regenerate_id(true);
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $quedan = max(REC_MAX_INTENTOS - (int) ($fila['intentos'] ?? REC_MAX_INTENTOS), 0);
             if ($quedan === 0) {
-                $pdo->prepare('DELETE FROM recuperacion_password WHERE idCuenta = ?')->execute([$idCuenta]);
+                $pdo->prepare('DELETE FROM v_emp_recuperacion_password WHERE idCuenta = ?')->execute([$idCuenta]);
                 recRedirigir('recuperar_password?vencido=1');
             }
             $error = 'Código incorrecto. Te ' . ($quedan === 1 ? 'queda 1 intento.' : 'quedan ' . $quedan . ' intentos.');

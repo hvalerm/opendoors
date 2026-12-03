@@ -135,7 +135,7 @@ try {
     $local = $idLocal ? obtenerLocal($idLocal, $esHuesped ? null : (int) $empresaOpenDoors['id_empresa']) : null;
     $estadoApertura = $local ? estadoAperturaLocal($local, $idSolicitud) : null;
     if ($local) {
-        $empresa = getPDO()->prepare('SELECT telefonoContacto FROM empresas WHERE idEmpresa = ?');
+        $empresa = getPDO()->prepare('SELECT telefonoContacto FROM v_emp_empresas WHERE idEmpresa = ?');
         $empresa->execute([$local['idEmpresa']]);
         $telefono = $empresa->fetchColumn();
         if ($telefono === false) {

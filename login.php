@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'SELECT c.idCuenta AS id,
                         COALESCE(NULLIF(TRIM(c.nombreCuenta), \'\'), c.correoCuenta) AS nombre,
                         c.pwd AS password
-                 FROM cuentas c
+                 FROM v_emp_cuentas c
                  WHERE c.correoCuenta = ? AND c.habilitado = 1'
             );
             $stmt->execute([$usuario]);
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('No se pudo renovar la sesión.');
                 }
                 $pdo->beginTransaction();
-                $verificarCuenta = $pdo->prepare('SELECT pwd, versionSesion FROM cuentas WHERE idCuenta = ? AND habilitado = 1 FOR UPDATE');
+                $verificarCuenta = $pdo->prepare('SELECT pwd, versionSesion FROM v_emp_cuentas WHERE idCuenta = ? AND habilitado = 1 FOR UPDATE');
                 $verificarCuenta->execute([$row['id']]);
                 $cuentaActual = $verificarCuenta->fetch(PDO::FETCH_ASSOC);
                 if ($cuentaActual === false || !password_verify($password, $cuentaActual['pwd'])) {

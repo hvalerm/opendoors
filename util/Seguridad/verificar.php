@@ -14,9 +14,9 @@ function empresasCuenta(PDO $pdo, int $idCuenta): array
         'SELECT ec.idEmpresa AS id_empresa, e.nombreEmpresa AS nombre_empresa,
                 e.habilitado AS empresa_habilitada, c.habilitado AS cuenta_habilitada,
                 ec.habilitado AS vinculo_habilitado
-         FROM empresas_cuentas ec
-         INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
-         INNER JOIN cuentas c ON c.idCuenta = ec.idCuenta
+         FROM v_emp_empresas_cuentas ec
+         INNER JOIN v_emp_empresas e ON e.idEmpresa = ec.idEmpresa
+         INNER JOIN v_emp_cuentas c ON c.idCuenta = ec.idCuenta
          WHERE ec.idCuenta = ?
          ORDER BY e.nombreEmpresa, ec.idEmpresa'
     );
@@ -131,7 +131,7 @@ function haySesionActiva(bool $registrarActividad = true): bool
     try {
         require_once __DIR__ . '/../BaseDatos/db.php';
         $pdo = getPDO();
-        $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ? AND habilitado = 1');
+        $stmt = $pdo->prepare('SELECT versionSesion FROM v_emp_cuentas WHERE idCuenta = ? AND habilitado = 1');
         $stmt->execute([(int) $_SESSION['usuario_id']]);
         $versionActual = $stmt->fetchColumn();
         $versionSesion = $_SESSION['version_sesion'] ?? null;
@@ -139,7 +139,7 @@ function haySesionActiva(bool $registrarActividad = true): bool
             throw new DomainException('Las sesiones de esta cuenta fueron revocadas. Inicia sesión nuevamente.');
         }
         if (!empty($_SESSION['sesion_persistente'])) {
-            $stmt = $pdo->prepare('SELECT 1 FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence > ?');
+            $stmt = $pdo->prepare('SELECT 1 FROM v_emp_sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence > ?');
             $stmt->execute([$_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora]);
             if (!$stmt->fetchColumn()) {
                 eliminarSesionPersistenteVencida($pdo, $_SESSION['sesion_persistente'], (int) $_SESSION['usuario_id'], $ahora);

@@ -4,7 +4,7 @@ require_once __DIR__ . '/../Soporte/contacto.php';
 
 function moduloHabilitadoGlobal(string $nombreModulo): bool
 {
-    $stmt = getPDO()->query('SELECT nombreModulo FROM modulos WHERE habilitado = 1');
+    $stmt = getPDO()->query('SELECT nombreModulo FROM v_emp_modulos WHERE habilitado = 1');
     return in_array($nombreModulo, $stmt->fetchAll(PDO::FETCH_COLUMN), true);
 }
 

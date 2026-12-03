@@ -21,7 +21,7 @@ if ($mostrarDecision) {
         } elseif ($decision === 'si') {
             try {
                 $pdo = getPDO();
-                $pdo->prepare('DELETE FROM sesiones_persistentes WHERE idCuenta = ?')->execute([$cuentaPendiente]);
+                $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE idCuenta = ?')->execute([$cuentaPendiente]);
             } catch (PDOException $e) {
                 error_log('No se pudieron cerrar las sesiones recordadas tras recuperar la contraseña: ' . $e->getMessage());
                 $error = 'No se pudieron cerrar las sesiones de otros dispositivos. Inténtalo de nuevo o elige No para continuar sin cerrarlas.';
@@ -51,7 +51,7 @@ if (!$mostrarDecision) {
     try {
         $pdo = getPDO();
         // Solo se puede cambiar la contraseña con un código ya verificado y vigente
-        $q = $pdo->prepare('SELECT 1 FROM recuperacion_password WHERE idCuenta = ? AND verificado = 1 AND expira > NOW()');
+        $q = $pdo->prepare('SELECT 1 FROM v_emp_recuperacion_password WHERE idCuenta = ? AND verificado = 1 AND expira > NOW()');
         $q->execute([$idCuenta]);
         if (!$q->fetchColumn()) {
             unset($_SESSION['rec_cuenta']);
@@ -73,14 +73,14 @@ if (!$mostrarDecision) {
             } else {
                 $pdo->beginTransaction();
                 // Consumir el código y cambiar la contraseña van juntos; el código solo sirve una vez
-                $d = $pdo->prepare('DELETE FROM recuperacion_password WHERE idCuenta = ? AND verificado = 1 AND expira > NOW()');
+                $d = $pdo->prepare('DELETE FROM v_emp_recuperacion_password WHERE idCuenta = ? AND verificado = 1 AND expira > NOW()');
                 $d->execute([$idCuenta]);
                 if ($d->rowCount() !== 1) {
                     $pdo->rollBack();
                     unset($_SESSION['rec_cuenta']);
                     recRedirigir('recuperar_password?vencido=1');
                 }
-                $pdo->prepare('UPDATE cuentas SET pwd = ? WHERE idCuenta = ?')
+                $pdo->prepare('UPDATE v_emp_cuentas SET pwd = ? WHERE idCuenta = ?')
                     ->execute([password_hash($p1, PASSWORD_ARGON2ID), $idCuenta]);
                 $pdo->commit();
 

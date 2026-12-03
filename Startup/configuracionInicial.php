@@ -19,7 +19,7 @@ try {
     $pdo = getPDO();
     $stmt = $pdo->prepare(
         'SELECT idEmpresa, duenoEmpresa, inicio
-         FROM empresas WHERE idEmpresa = ?'
+         FROM v_emp_empresas WHERE idEmpresa = ?'
     );
     $stmt->execute([$idEmpresa]);
     $empresa = $stmt->fetch();
@@ -356,17 +356,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $pdo->beginTransaction();
-            $stmt = $pdo->prepare('SELECT idCuenta, nombreCuenta, pwd, habilitado FROM cuentas WHERE correoCuenta = ? LIMIT 1 FOR UPDATE');
+            $stmt = $pdo->prepare('SELECT idCuenta, nombreCuenta, pwd, habilitado FROM v_emp_cuentas WHERE correoCuenta = ? LIMIT 1 FOR UPDATE');
             $stmt->execute([$datos['correoCuenta']]);
             $cuenta = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($cuenta) {
                 $idCuenta = (int) $cuenta['idCuenta'];
                 $claveIntentos = 'startup:' . $idCuenta;
-                $stmt = $pdo->prepare('SELECT intentos, bloqueadoHasta FROM intentos_login WHERE usuario = ? FOR UPDATE');
+                $stmt = $pdo->prepare('SELECT intentos, bloqueadoHasta FROM v_emp_intentos_login WHERE usuario = ? FOR UPDATE');
                 $stmt->execute([$claveIntentos]);
                 $intentos = $stmt->fetch(PDO::FETCH_ASSOC);
                 if (!$intentos) {
-                    $pdo->prepare('INSERT INTO intentos_login (usuario, intentos) VALUES (?, 0)')->execute([$claveIntentos]);
+                    $pdo->prepare('INSERT INTO v_emp_intentos_login (usuario, intentos) VALUES (?, 0)')->execute([$claveIntentos]);
                     $intentos = ['intentos' => 0, 'bloqueadoHasta' => null];
                 }
                 $ahora = new DateTimeImmutable((string) $pdo->query('SELECT CURRENT_TIMESTAMP')->fetchColumn(), new DateTimeZone('UTC'));
@@ -380,7 +380,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!password_verify($password, $cuenta['pwd'])) {
                     $fallos = $hasta ? 1 : (int) $intentos['intentos'] + 1;
                     $bloqueado = $fallos >= 30;
-                    $pdo->prepare('UPDATE intentos_login SET intentos = ?, bloqueadoHasta = ? WHERE usuario = ?')
+                    $pdo->prepare('UPDATE v_emp_intentos_login SET intentos = ?, bloqueadoHasta = ? WHERE usuario = ?')
                         ->execute([$fallos, $bloqueado ? $ahora->modify('+30 minutes')->format('Y-m-d H:i:s') : null, $claveIntentos]);
                     $pdo->commit();
                     $error = $bloqueado
@@ -389,7 +389,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!$cuenta['habilitado']) {
                     throw new DomainException('La cuenta esta deshabilitada. Contacta al administrador.');
                 } else {
-                    $pdo->prepare('DELETE FROM intentos_login WHERE usuario = ?')->execute([$claveIntentos]);
+                    $pdo->prepare('DELETE FROM v_emp_intentos_login WHERE usuario = ?')->execute([$claveIntentos]);
                 }
                 $nombreSesion = trim((string) $cuenta['nombreCuenta']) ?: $datos['correoCuenta'];
             } else {
@@ -397,7 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new DomainException('Para una cuenta nueva, la contrasena debe tener al menos ' . REC_PASSWORD_MIN . ' caracteres.');
                 }
                 $hash = password_hash($password, PASSWORD_ARGON2ID);
-                $pdo->prepare('INSERT INTO cuentas (nombreCuenta, correoCuenta, pwd) VALUES (?, ?, ?)')
+                $pdo->prepare('INSERT INTO v_emp_cuentas (nombreCuenta, correoCuenta, pwd) VALUES (?, ?, ?)')
                     ->execute([$nombreAnfitrion, $datos['correoCuenta'], $hash]);
                 $idCuenta = (int) $pdo->lastInsertId();
                 $nombreSesion = $nombreAnfitrion;
@@ -405,7 +405,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($error === '') {
                 $stmt = $pdo->prepare(
-                    'UPDATE empresas SET nombreEmpresa = ?, telefonoContacto = ?, inicio = 0
+                    'UPDATE v_emp_empresas SET nombreEmpresa = ?, telefonoContacto = ?, inicio = 0
                      WHERE idEmpresa = ? AND inicio = 1'
                 );
                 $stmt->execute([$datos['nombreEmpresa'], $telefonoCompleto, $idEmpresa]);
@@ -414,11 +414,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     http_response_code(404);
                     exit('Solicitud no encontrada');
                 }
-                $stmt = $pdo->prepare('SELECT idCargo, habilitado FROM empresas_cuentas WHERE idEmpresa = ? AND idCuenta = ?');
+                $stmt = $pdo->prepare('SELECT idCargo, habilitado FROM v_emp_empresas_cuentas WHERE idEmpresa = ? AND idCuenta = ?');
                 $stmt->execute([$idEmpresa, $idCuenta]);
                 $vinculo = $stmt->fetch(PDO::FETCH_ASSOC);
                 if ($vinculo === false) {
-                    $pdo->prepare('INSERT INTO empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (?, ?, 1)')
+                    $pdo->prepare('INSERT INTO v_emp_empresas_cuentas (idEmpresa, idCuenta, idCargo) VALUES (?, ?, 1)')
                         ->execute([$idEmpresa, $idCuenta]);
                 } elseif (!(bool) $vinculo['habilitado']) {
                     throw new DomainException('La vinculacion con esta empresa esta deshabilitada. Contacta al administrador.');
@@ -427,7 +427,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($datos['ingreso'] === 'automatico') {
                     empresaVinculadaCuenta($pdo, $idCuenta, $idEmpresa);
-                    $stmt = $pdo->prepare('SELECT versionSesion FROM cuentas WHERE idCuenta = ?');
+                    $stmt = $pdo->prepare('SELECT versionSesion FROM v_emp_cuentas WHERE idCuenta = ?');
                     $stmt->execute([$idCuenta]);
                     $versionSesion = (int) $stmt->fetchColumn();
                 }

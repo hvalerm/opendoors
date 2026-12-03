@@ -15,10 +15,10 @@ try {
                 (CASE WHEN m.nombreModulo = \'OpenDoors\'
                       THEN em.licenciaExpira > CURRENT_TIMESTAMP
                       ELSE DATE(em.licenciaExpira) >= CURRENT_DATE END) AS vigente
-         FROM empresas_cuentas ec
-         INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
-         INNER JOIN empresas_modulos em ON em.idEmpresa = e.idEmpresa
-         INNER JOIN modulos m ON m.idModulo = em.idModulo
+         FROM v_emp_empresas_cuentas ec
+         INNER JOIN v_emp_empresas e ON e.idEmpresa = ec.idEmpresa
+         INNER JOIN v_emp_empresas_modulos em ON em.idEmpresa = e.idEmpresa
+         INNER JOIN v_emp_modulos m ON m.idModulo = em.idModulo
          WHERE ec.idCuenta = ? AND ec.habilitado = 1 AND e.habilitado = 1 AND em.habilitado = 1
          ORDER BY m.nombreModulo, m.idModulo, e.nombreEmpresa, e.idEmpresa'
     );

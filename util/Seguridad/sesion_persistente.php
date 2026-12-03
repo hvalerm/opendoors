@@ -21,7 +21,7 @@ function cookieSesionPersistente(string $valor, int $vence): void
 
 function eliminarSesionPersistenteVencida(PDO $pdo, string $selector, int $idCuenta, int $ahora): void
 {
-    $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence <= ?')
+    $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE selector = ? AND idCuenta = ? AND vence <= ?')
         ->execute([$selector, $idCuenta, $ahora]);
 }
 
@@ -30,13 +30,13 @@ function crearSesionPersistente(PDO $pdo, int $idCuenta): string
     $selector = bin2hex(random_bytes(16));
     $validador = bin2hex(random_bytes(32));
     $vence = vencimientoSesionPersistente();
-    $pdo->prepare('DELETE FROM sesiones_persistentes WHERE idCuenta = ? AND vence <= ?')->execute([$idCuenta, time()]);
-    $pdo->prepare('INSERT INTO sesiones_persistentes (selector, validadorHash, idCuenta, vence, csrf) VALUES (?, ?, ?, ?, ?)')
+    $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE idCuenta = ? AND vence <= ?')->execute([$idCuenta, time()]);
+    $pdo->prepare('INSERT INTO v_emp_sesiones_persistentes (selector, validadorHash, idCuenta, vence, csrf) VALUES (?, ?, ?, ?, ?)')
         ->execute([$selector, hash('sha256', $validador), $idCuenta, $vence, $_SESSION['csrf']]);
     try {
         cookieSesionPersistente($selector . ':' . $validador, $vence);
     } catch (RuntimeException $e) {
-        $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ?')->execute([$selector]);
+        $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE selector = ?')->execute([$selector]);
         throw $e;
     }
     return $selector;
@@ -50,7 +50,7 @@ function restaurarSesionPersistente(PDO $pdo): bool
     }
     $consulta = $pdo->prepare(
         'SELECT s.*, c.nombreCuenta, c.correoCuenta, c.habilitado, c.versionSesion
-         FROM sesiones_persistentes s INNER JOIN cuentas c ON c.idCuenta = s.idCuenta
+         FROM v_emp_sesiones_persistentes s INNER JOIN v_emp_cuentas c ON c.idCuenta = s.idCuenta
          WHERE s.selector = ?'
     );
     $consulta->execute([$partes[1]]);
@@ -73,14 +73,14 @@ function restaurarSesionPersistente(PDO $pdo): bool
     $vinculos = empresasCuenta($pdo, (int) $registro['idCuenta']);
     $empresas = empresasHabilitadasCuenta($vinculos);
     if (!(bool) $registro['habilitado'] || ($vinculos && !$empresas)) {
-        $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ?')->execute([$partes[1]]);
+        $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE selector = ?')->execute([$partes[1]]);
         cookieSesionPersistente('', time() - 3600);
         return false;
     }
     if ($actual) {
         $nuevo = bin2hex(random_bytes(32));
         $rotar = $pdo->prepare(
-            'UPDATE sesiones_persistentes SET validadorHash = ?, anteriorHash = ?, anteriorHasta = ?
+            'UPDATE v_emp_sesiones_persistentes SET validadorHash = ?, anteriorHash = ?, anteriorHasta = ?
              WHERE selector = ? AND validadorHash = ? AND vence > ?'
         );
         $rotar->execute([hash('sha256', $nuevo), $hash, time() + 30, $partes[1], $hash, time()]);
@@ -124,7 +124,7 @@ function revocarSesionPersistente(PDO $pdo): void
 {
     $selector = $_SESSION['sesion_persistente'] ?? '';
     if (is_string($selector) && preg_match('/\A[a-f0-9]{32}\z/', $selector)) {
-        $pdo->prepare('DELETE FROM sesiones_persistentes WHERE selector = ? AND idCuenta = ?')
+        $pdo->prepare('DELETE FROM v_emp_sesiones_persistentes WHERE selector = ? AND idCuenta = ?')
             ->execute([$selector, (int) ($_SESSION['usuario_id'] ?? 0)]);
     }
     cookieSesionPersistente('', time() - 3600);
