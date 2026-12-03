@@ -129,7 +129,7 @@ $urlVolver = urlEmpresaOpenDoors('../Locales/localSeleccionado?id=' . (int) $idL
             <?php if ($creado): ?>
                 <div class="ok">
                     Acceso creado correctamente.
-                    <?php $link = $urlAccesoPuerta . '?token=' . rawurlencode($creado['token']); ?>
+                    <?php $link = URL_BASE . '/accesoPuerta?token=' . rawurlencode($creado['token']); ?>
                     <div class="linkfila">
                         <div class="token" id="linkAcceso"><?= $h($link) ?></div>
                         <button type="button" class="btn" id="btnCopiar">Copiar link</button>
