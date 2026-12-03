@@ -195,6 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         button.submit:hover { opacity: .92; }
         button.submit:active { transform: scale(.99); }
+        button.submit:disabled { opacity: .65; cursor: wait; }
         .error {
             background: #fdecea; color: #b3261e;
             border: 1px solid #f5c2be;
@@ -225,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
         <?php endif; ?>
 
-        <form method="post" action="login" autocomplete="on">
+        <form method="post" action="login" autocomplete="on" id="formIngresar">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
             <div class="field">
                 <label for="usuario">Usuario</label>
@@ -253,6 +254,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <footer>&copy; <?= date('Y') ?> SIM</footer>
     </main>
     <script>
+        const formIngresar = document.getElementById('formIngresar');
+        const btnIngresar = formIngresar.querySelector('button[type="submit"]');
+        let ingresando = false;
+
+        formIngresar.addEventListener('submit', function (event) {
+            if (ingresando) {
+                event.preventDefault();
+                return;
+            }
+            ingresando = true;
+            btnIngresar.disabled = true;
+            btnIngresar.textContent = 'Ingresando...';
+            formIngresar.setAttribute('aria-busy', 'true');
+        });
+
+        window.addEventListener('pageshow', function () {
+            ingresando = false;
+            btnIngresar.disabled = false;
+            btnIngresar.textContent = 'Ingresar';
+            formIngresar.removeAttribute('aria-busy');
+        });
+
         document.getElementById('togglePassword').addEventListener('click', function () {
             const password = document.getElementById('password');
             const mostrar = password.type === 'password';

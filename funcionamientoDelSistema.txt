@@ -39,6 +39,13 @@ versionSesion y, cuando corresponde, la sesion persistente. El limite de
 inactividad es de 30 minutos; las sesiones persistentes tienen su propio flujo
 en util\Seguridad\sesion_persistente.php.
 
+El formulario de login permite un solo envio mientras espera la respuesta:
+JavaScript deshabilita Ingresar y evita reenvios por clic o Enter. El bloqueo
+solo vive en la pagina, no en la sesion PHP ni en almacenamiento del navegador.
+Se restablece al cargar la pagina o restaurarla desde el historial. Cerrar
+la pestana no deja un bloqueo de ingreso en el servidor ni revoca la sesion;
+la opcion de mantener la sesion iniciada conserva su funcionamiento.
+
 Startup\startup.php valida el identificador cifrado y carga
 configuracionInicial.php. Permite configurar la empresa y vincular una cuenta;
 si ya existe una cuenta, comprueba su contrasena. El ingreso, la configuracion
