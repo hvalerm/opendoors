@@ -1,0 +1,204 @@
+FUNCIONAMIENTO DEL SISTEMA ANFITRION
+==================================
+
+Este archivo es una guia de orientacion para futuras sesiones. Describe el
+codigo del repositorio, no garantiza el estado de una base o despliegue.
+Antes de modificar un flujo, revisar los archivos indicados y conservar las
+autorizaciones, los filtros por empresa y las transacciones existentes.
+Actualizar esta guia si cambia la estructura o el funcionamiento descrito.
+
+1. PROPOSITO Y ESTRUCTURA
+
+Aplicacion PHP que permite a una cuenta operar los modulos asignados a sus
+empresas. La infraestructura central administra cuentas, empresas, sesion,
+configuracion inicial, recuperacion de contrasena y soporte; cada modulo
+implementa su propio negocio y valida su habilitacion y licencia.
+
+- index.php: redirige al inicio de sesion.
+- login.php, logout.php: ingreso y cierre de sesion.
+- recuperar_password.php, verificar_codigo.php, nueva_password.php:
+  recuperacion de contrasena y opcion de revocar sesiones persistentes.
+- Startup\: configuracion inicial de una empresa mediante enlace cifrado.
+- ModoOrquestista\Orquestista.php: panel, menu, navegacion y contenido embebido.
+- Modulos\: un directorio por modulo, con su menu y su logica.
+- ApiSystem\ y accesoPuerta.php: entradas publicas de OpenDoors.
+- util\: servicios compartidos de base de datos, configuracion, correo,
+  cuentas, seguridad y soporte.
+- tests\: pruebas de integracion y regresion; migraciones\: material de
+  migracion y despliegue. Los archivos SQL requeridos por algunas pruebas y
+  migraciones pueden estar fuera de este repositorio.
+- .htaccess: reescritura de rutas y restricciones de acceso.
+
+2. CUENTAS, EMPRESAS Y SEGURIDAD
+
+login.php verifica la cuenta y sus empresas mediante las vistas centrales;
+una cuenta habilitada sin vinculos puede entrar y ver el panel sin empresas.
+Si tiene vinculos pero ninguno habilitado junto con su empresa, se rechaza la
+sesion. util\Seguridad\verificar.php valida la sesion, la cuenta, los vinculos,
+versionSesion y, cuando corresponde, la sesion persistente. El limite de
+inactividad es de 30 minutos; las sesiones persistentes tienen su propio flujo
+en util\Seguridad\sesion_persistente.php.
+
+Startup\startup.php valida el identificador cifrado y carga
+configuracionInicial.php. Permite configurar la empresa y vincular una cuenta;
+si ya existe una cuenta, comprueba su contrasena. El ingreso, la configuracion
+inicial, recuperacion de contrasena, sesiones y soporte no dependen de la
+licencia de un modulo. Siguen aplicando las validaciones de cuenta, empresa,
+vinculo, CSRF, tokens, intentos y caducidad que corresponden a cada flujo.
+
+Las paginas privadas de un modulo deben llamar requerirSesion() y validar la
+empresa vinculada y el modulo mediante empresaModulo(nombre), o
+empresaOpenDoors() para OpenDoors. Un parametro empresa no es autorizacion:
+se contrasta con la cuenta y se conserva en enlaces y formularios. Ocultar una
+opcion del menu no protege una URL. Las entradas publicas tambien verifican
+la habilitacion global del modulo y las reglas especificas del recurso.
+
+3. ESTRUCTURA Y CARGA DE MODULOS
+
+La carpeta es Modulos\<nombre exacto de modulos.nombreModulo>; el panel
+comprueba la coincidencia exacta de mayusculas y minusculas. Cada modulo
+organiza su codigo en Nucleo\, Configuracion\ y menuLateral.php. La conexion
+propia se define en Nucleo\util\db.php. Modulos\README.txt describe el
+contrato del menu. No fijar nombres de bases en el codigo.
+
+- OpenDoors: control de lugares, dispositivos y accesos de apertura.
+  Nucleo\Accesos administra enlaces; Locales gestiona la vista de un lugar;
+  Dashboard muestra resumen; Microcontroladores muestra estado y actividad;
+  ApiSystem implementa los endpoints y Nucleo\util contiene conexiones,
+  vigencia, dispositivos y seguimiento de aperturas. Configuracion contiene
+  opciones de lugares y restauracion de informacion. guia.php aporta ayuda
+  al panel; menuLateral.js actualiza la lista de lugares.
+- GESTALO (Gestion de Alojamiento): tiene menu y conexion propios preparados,
+  pero no tiene paginas de negocio funcionales en el repositorio actual.
+
+4. PANEL Y MENU
+
+ModoOrquestista\Orquestista.php exige sesion, obtiene las empresas habilitadas
+vinculadas y las asignaciones de modulos habilitadas por empresa. Agrupa el
+menu por empresa; dentro muestra las opciones de cada modulo y Configuracion.
+Soporte y configuracion de cuenta son opciones generales.
+
+Para cada modulo habilitado globalmente, el panel carga su menuLateral.php,
+que devuelve una funcion llamada por asignacion con el modulo y nombre web.
+Esta devuelve principal y configuracion; puede aportar prioridad, script y
+guia. Una prioridad menor se muestra primero. Las opciones contienen titulo,
+hijos, pagina y clave, ademas de iconos y campos opcionales para listas. Las
+claves identifican las secciones y deben evitar colisiones dentro del menu.
+
+El panel agrega la empresa a las paginas y abre la pagina seleccionada en un
+iframe con embed=1; seccion identifica la opcion activa. OpenDoors construye
+la lista de lugares desde v_od_locales filtrada por empresa. Su JavaScript
+acepta mensajes de actualizacion solo del iframe y origen esperados.
+Al abrir una puerta desde el local, la confirmacion se carga en un iframe
+interno debajo del estado del dispositivo; al terminar, Cerrar diálogo oculta
+ese espacio mediante un mensaje validado por origen y ventana emisora.
+Consultar los menus de ambos modulos y Orquestista.php antes de cambiar el
+contrato, las rutas o la navegacion multiempresa.
+
+Si un modulo esta deshabilitado globalmente, el panel muestra un aviso y
+soporte; si la licencia de esa asignacion vencio, muestra el aviso de licencia
+sin opciones; si falta el menu, lo registra y muestra el modulo no disponible.
+Una empresa sin modulos asignados permanece visible.
+
+5. HABILITACION Y LICENCIAS
+
+util\Seguridad\estado_modulo.php controla la habilitacion global;
+util\Seguridad\modulos.php valida la asignacion por empresa y su licencia.
+OpenDoors exige licenciaExpira > CURRENT_TIMESTAMP en UTC; los otros modulos
+conservan la comprobacion por fecha hasta el final del dia.
+
+Las vistas operativas de OpenDoors tambien restringen los datos por
+habilitacion y vigencia. Por tanto, la licencia no solo afecta al panel:
+dispositivos y enlaces publicos de empresas bloqueadas no deben obtener
+datos ni emitir aperturas. El estado temporal no evita validar la licencia.
+Si esta vence, no se emiten nuevas ordenes y las aperturas pendientes no se
+finalizan mientras este bloqueada; quedan para reconciliacion al reactivarla.
+Una cuenta compartida de base de datos no identifica por si sola la empresa:
+las vistas no sustituyen las comprobaciones y filtros del servidor.
+
+6. BASES, VISTAS Y HORARIOS
+
+util\BaseDatos\conexion_mysql.php concentra la creacion de conexiones.
+Las credenciales y el servidor proceden del entorno; no registrarlos en
+esta guia ni fijar nombres de bases en PHP:
+
+- util\BaseDatos\db.php: getPDO(), DB_NAME_EMPRESAS, datos centrales.
+- Modulos\OpenDoors\Nucleo\util\db.php: getOpenDoorsPDO() y MySQLi,
+  DB_NAME_OPENDOORS; sus conexiones usan READ COMMITTED.
+- Modulos\GESTALO\Nucleo\util\db.php: getGestaloPDO(), DB_NAME_GESTALO.
+
+Las conexiones usan UTC. PHP establece America/Guayaquil como zona
+predeterminada; la vigencia de accesos se guarda y compara en UTC y se
+introduce y muestra segun zonaHoraria del lugar, usando
+Modulos\OpenDoors\Nucleo\util\vigencia_accesos.php. ultimaConsulta de
+dispositivos se actualiza en UTC; su presentacion puede usar la zona del
+navegador.
+
+Las consultas centrales del PHP usan vistas v_emp_: empresas, cuentas,
+empresas_cuentas, modulos, empresas_modulos, intentos_login,
+recuperacion_password, sesiones_persistentes y soporte. v_emp_cargos forma
+parte de la interfaz descrita para la base, pero no se referencia
+directamente en las consultas PHP actuales.
+OpenDoors usa v_od_locales, v_od_accesos y v_od_microcontroladores para
+lecturas y escrituras. validarLicenciaOpenDoors() llama al procedimiento
+sp_od_validar_licencia y cierra su cursor. No reemplazar vistas por tablas
+base ni retirar filtros por empresa. Las pruebas pueden usar tablas base
+administrativamente; esto no significa que el PHP publicado deba hacerlo.
+
+Los objetos SQL y permisos deben estar instalados en el entorno por el
+administrador. Segun el material entregado para este proyecto se usan
+migrarEmpresas.sql o migrarEmpresas_prod.sql y migrarOpenDoors.sql; adaptar
+destinos y referencias entre bases a las variables del entorno. Esos archivos
+pueden no estar en este repositorio. No asumir que una migracion fue aplicada
+ni modificar una base activa o permisos durante el desarrollo sin autorizacion.
+
+7. APERTURAS Y DISPOSITIVOS OPENDOORS
+
+El anfitrion puede emitir una orden desde un lugar; un invitado usa un enlace
+de acceso. CrearAccesoLocal.php crea el token y su vigencia; accesoPuerta.php
+presenta el enlace y ApiSystem\ordenDeApertura_porLinkAcceso.php recibe la
+solicitud por POST. La orden valida acceso, empresa, licencia y dispositivo.
+El enlace es de un solo uso: se reserva mientras hay una apertura pendiente
+y se marca ejecutado al confirmarse una apertura exitosa.
+
+La ultima solicitud, su estado y vencimiento se guardan en el lugar, no en
+solicitudes_apertura. aperturas.php bloquea el local en transaccion, valida
+la licencia, reconcilia solicitudes y actualiza accesos y contadores. El
+dispositivo debe ser unico por lugar, estar habilitado y haber consultado en
+los ultimos 15 segundos para emitir una nueva orden.
+
+ApiSystem\api_microcontrolador consulta la orden; api_restore confirma por
+POST tras accionar la puerta; api_board conserva el protocolo anterior que
+consulta y consume en una llamada. La logica comun esta en
+Nucleo\util\api_dispositivo.php.
+
+En la ficha del local, la orden conserva su POST y redireccion al flujo de
+verificacion, pero este se muestra dentro de un iframe para no abandonar la
+pagina. La verificacion sigue consultando el mismo estado; al finalizar,
+Cerrar diálogo oculta el iframe y reactiva la consulta del dispositivo.
+
+Cada orden inicia un proceso PHP CLI temporal para seguir su resultado; no
+hay servicio continuo. Publica estado temporal privado y termina al resolver
+la orden o alcanzar su limite. Si se interrumpe, solicitudes posteriores
+pueden reconciliar el vencimiento; la licencia debe estar vigente para
+hacerlo. puertaAccionada.php usa el estado temporal cuando corresponde y
+recurre a la base si no esta disponible. Requisitos y limitaciones en
+migraciones\seguimiento_aperturas.txt.
+
+8. RUTAS, CONFIGURACION Y PRUEBAS
+
+URL_BASE es obligatoria y define la URL publica en
+util\Configuracion\DatosWeb.php. .htaccess conserva rutas publicas y aliases
+de ModoOrquestista\OpenDoors hacia Modulos\OpenDoors\Nucleo, y rutas de
+configuracion hacia Modulos\OpenDoors\Configuracion. Los archivos de entrada
+en ApiSystem\ delegan a los endpoints del modulo. Las reglas requieren
+Apache mod_rewrite y AllowOverride compatibles; Dockerfile configura Apache.
+
+Para cambios de base, consultar primero las pruebas de vistas actuales:
+  php tests\empresas_vistas.php "<carpeta SQL>" <puerto local aislado>
+  php tests\licencias_opendoors.php "<carpeta SQL>" <puerto local aislado>
+Requieren MariaDB local aislado con TLS, archivos SQL externos y credenciales
+de pruebas OD_TEST_USER y OD_TEST_PASSWORD. Crean y eliminan sus propios
+objetos de prueba. No ejecutarlas contra una base activa. Las suites antiguas
+tests\startup.php, tests\esquema.php y tests\aperturas.php pueden depender de
+fixtures o esquemas anteriores y no sustituyen esas pruebas de vistas.

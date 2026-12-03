@@ -156,6 +156,11 @@ try {
         .aviso.error .estado-icono { color: #b3261e; }
         .aviso.error .estado-icono::before { content: "\00d7"; }
         .aviso.comprobando .estado-icono { display: none; }
+        .confirmacion-apertura { margin: -6px 0 22px; }
+        .confirmacion-apertura[hidden], #confirmacionCargando[hidden], #errorApertura[hidden] { display: none; }
+        #confirmacionAperturaFrame { display: block; width: 100%; height: 360px; border: 1px solid #d5dde2; border-radius: 8px; background: #fff; }
+        #confirmacionAperturaFrame[hidden] { display: none; }
+        #confirmacionCargando { margin: 0 0 10px; color: #52616b; }
     </style>
 </head>
 <body>
@@ -174,6 +179,11 @@ try {
                 <p class="aviso error">El lugar está deshabilitado.</p>
             <?php endif; ?>
             <p class="aviso<?= $estadoDispositivo === 'activo' ? '' : ' error' ?>" id="estadoError" role="status" data-color-estado><span class="estado-icono" aria-hidden="true"></span><span data-mensaje-estado><?= $h($estadoDispositivo === null ? 'No se pudo consultar el dispositivo.' : ($estadoDispositivo === 'activo' ? $mensajeDispositivoActivo : mensajeEstadoDispositivo($estadoDispositivo))) ?></span></p>
+            <p class="aviso error" id="errorApertura" role="status" hidden></p>
+            <div class="confirmacion-apertura" id="confirmacionApertura" hidden>
+                <p id="confirmacionCargando" role="status">Enviando la orden de apertura...</p>
+                <iframe id="confirmacionAperturaFrame" name="confirmacionAperturaFrame" title="Verificación de apertura" src="about:blank" hidden></iframe>
+            </div>
             <dl>
                 <dt>Nombre</dt><dd><?= $h($local['nombre_local']) ?></dd>
                 <dt>Dirección</dt><dd><?= $h($local['direccion_local']) ?></dd>

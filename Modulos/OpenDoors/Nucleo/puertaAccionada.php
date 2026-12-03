@@ -250,6 +250,8 @@ $urlSoporte = $telefonoSoporte !== null
                 <?php endif; ?>
                 <button type="button" class="cerrar" id="cerrarVentana" hidden>Cerrar ventana</button>
                 <p class="aviso-cierre" id="avisoCierre" role="status" hidden>Tu navegador no permite cerrar esta ventana automáticamente. Ciérrala desde el navegador.</p>
+            <?php elseif ($embed): ?>
+                <button type="button" class="cerrar" id="cerrarDialogo" hidden>Cerrar diálogo</button>
             <?php else: ?>
                 <a class="volver" href="<?= $h($urlVolver) ?>">Volver al local</a>
             <?php endif; ?>
@@ -279,6 +281,11 @@ $urlSoporte = $telefonoSoporte !== null
             cerrarVentana.addEventListener('click', function () {
                 window.close();
                 setTimeout(function () { avisoCierre.hidden = false; }, 300);
+            });
+            <?php elseif ($embed): ?>
+            var cerrarDialogo = document.getElementById('cerrarDialogo');
+            cerrarDialogo.addEventListener('click', function () {
+                window.parent.postMessage({ type: 'opendoors:cerrarDialogo' }, window.location.origin);
             });
             <?php endif; ?>
 
@@ -313,6 +320,9 @@ $urlSoporte = $telefonoSoporte !== null
                     if (resultado === 'cancelada' && reintentar) reintentar.hidden = false;
                     <?php endif; ?>
                 }
+                <?php if (!$esHuesped && $embed): ?>
+                cerrarDialogo.hidden = false;
+                <?php endif; ?>
             }
 
             function actualizarCuentaRegresiva() {

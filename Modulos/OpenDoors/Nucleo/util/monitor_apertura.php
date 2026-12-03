@@ -8,6 +8,11 @@
         var controller = null;
         var enviando = false;
         var ventana = window;
+        var confirmacion = document.getElementById('confirmacionApertura');
+        var frameConfirmacion = document.getElementById('confirmacionAperturaFrame');
+        var cargaConfirmacion = document.getElementById('confirmacionCargando');
+        var errorApertura = document.getElementById('errorApertura');
+        var esperandoConfirmacion = false;
         try {
             if (window.top.document) ventana = window.top;
         } catch (error) {
@@ -34,6 +39,53 @@
             if (controller) controller.abort();
             controller = null;
             btn.disabled = true;
+        }
+
+        function cerrarConfirmacion() {
+            esperandoConfirmacion = false;
+            confirmacion.hidden = true;
+            frameConfirmacion.src = 'about:blank';
+            form.removeAttribute('target');
+            enviando = false;
+            btn.textContent = 'Abrir puerta';
+            iniciar();
+        }
+
+        function mostrarErrorApertura(mensaje) {
+            errorApertura.textContent = mensaje || 'No se pudo completar la apertura. Inténtalo nuevamente.';
+            errorApertura.hidden = false;
+            cerrarConfirmacion();
+        }
+
+        if (confirmacion && frameConfirmacion && cargaConfirmacion && errorApertura) {
+            frameConfirmacion.addEventListener('load', function () {
+                if (!esperandoConfirmacion) return;
+                var mensaje = '';
+                try {
+                    var documento = frameConfirmacion.contentDocument;
+                    if (documento && documento.getElementById('estado')) {
+                        cargaConfirmacion.hidden = true;
+                        frameConfirmacion.hidden = false;
+                        esperandoConfirmacion = false;
+                        return;
+                    }
+                    var avisoError = documento && documento.querySelector('.aviso.error');
+                    mensaje = avisoError ? avisoError.textContent.trim()
+                        : (documento && documento.body ? documento.body.innerText.trim() : '');
+                } catch (error) {
+                    mensaje = 'No se pudo cargar la verificación de apertura.';
+                }
+                mostrarErrorApertura(mensaje);
+            });
+
+            window.addEventListener('message', function (event) {
+                if (event.origin !== window.location.origin
+                    || event.source !== frameConfirmacion.contentWindow
+                    || !event.data
+                    || event.data.type !== 'opendoors:cerrarDialogo') return;
+                errorApertura.hidden = true;
+                cerrarConfirmacion();
+            });
         }
 
         async function consultar() {
@@ -98,6 +150,15 @@
             enviando = true;
             detener();
             btn.textContent = 'Abriendo puerta...';
+            if (confirmacion && frameConfirmacion && cargaConfirmacion && errorApertura) {
+                esperandoConfirmacion = true;
+                form.target = frameConfirmacion.name;
+                errorApertura.hidden = true;
+                confirmacion.hidden = false;
+                cargaConfirmacion.hidden = false;
+                frameConfirmacion.hidden = true;
+                confirmacion.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         });
         iniciar();
     })();

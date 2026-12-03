@@ -4,6 +4,7 @@ RewriteRule ^(?:vendor(?:/|$)|composer\.(?:json|lock)$) - [F,END,NC]
 RewriteRule ^ModoOrquestista/OpenDoors/util(?:/|$) - [F,END,NC]
 RewriteRule ^Modulos/[^/]+/(?:(?:menuLateral|guia)\.php(?:/|$)|Nucleo/util(?:/|$)) - [F,END,NC]
 RewriteRule ^Modulos/README\.txt$ - [F,END,NC]
+RewriteRule ^(?:funcionamientoDelSistema\.txt|AGENTS\.md)$ - [F,END,NC]
 
 # URLs anteriores conservadas mientras la implementación reside en Modulos.
 RewriteRule ^ModoOrquestista/OpenDoors/((?:puertaAccionada|Dashboard/resumen|Locales/localSeleccionado|Microcontroladores/(?:verEstado|verActividad)|Accesos/(?:CrearAccesoLocal|SeleccionarLocalAcceso|busquedaAccesoRevocar|listarAccesos|localSeleccionado|revocarAcceso|vetanaDelAcceso)))(?:\.php)?$ Modulos/OpenDoors/Nucleo/$1.php [END]

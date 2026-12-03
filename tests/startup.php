@@ -1579,6 +1579,13 @@ PHP);
     comprobarStartup(preg_match('~<button[^>]*disabled[^>]*>Abrir puerta</button>~', $formApertura['body']) === 0
         && str_contains($formApertura['body'], '<p class="aviso" id="estadoError" role="status" data-color-estado><span class="estado-icono" aria-hidden="true"></span><span data-mensaje-estado>El dispositivo de apertura está activo.</span></p>'),
         'Un dispositivo activo debe habilitar la apertura y mostrar su estado.');
+    comprobarStartup(str_contains($formApertura['body'], '<div class="confirmacion-apertura" id="confirmacionApertura" hidden>')
+        && str_contains($formApertura['body'], '<iframe id="confirmacionAperturaFrame" name="confirmacionAperturaFrame"'),
+        'La ficha del local debe disponer del iframe oculto para la confirmacion de apertura.');
+    $vistaConfirmacion = $request(['id' => '3', 'embed' => '1'], 'ModoOrquestista/OpenDoors/puertaAccionada');
+    comprobarStartup(str_contains($vistaConfirmacion['body'], 'id="cerrarDialogo" hidden>Cerrar diálogo</button>')
+        && !str_contains($vistaConfirmacion['body'], 'Volver al local'),
+        'La confirmacion embebida debe ofrecer Cerrar dialogo en lugar de Volver al local.');
     $pdo->exec("UPDATE microcontroladores SET ultimaConsulta = datetime('now', '-16 seconds') WHERE idMicrocontrolador = 201");
     $response = $request(['id' => '3'], $localApertura, post: $postApertura);
     comprobarStartup($response['status'] === 409 && str_contains($response['body'], 'dispositivo de apertura está inactivo')

@@ -21,8 +21,8 @@ junto con su empresa, se rechaza la sesion. Deshabilitar un vinculo no
 revoca el acceso a otras empresas; sus paginas validan el vinculo en cada
 peticion. Startup no reactiva vinculaciones deshabilitadas.
 si la licencia del modulo ha vencido, el grupo muestra el aviso de vencimiento
-sin exponer sus opciones. La licencia dura hasta el final de la fecha en
-empresas_modulos.licenciaExpira, en la zona de empresas.
+sin exponer sus opciones. OpenDoors exige licenciaExpira futura en UTC;
+los demas modulos conservan la comprobacion hasta el final de la fecha.
 Cada menuLateral.php devuelve una funcion que recibe
 el registro del modulo (incluido idEmpresa) y el nombre de la web. Debe
 construir sus opciones para la empresa recibida, no para la empresa de sesion.
@@ -49,8 +49,8 @@ Las paginas privadas deben comprobar tambien la empresa vinculada, la
 habilitacion y la licencia con empresaModulo(nombreModulo), despues de
 requerirSesion(). Deben conservar el parametro empresa en enlaces, formularios,
 redirecciones y consultas posteriores, sin confiar en el valor sin validarlo.
-En OpenDoors el vencimiento limita el panel, no las API de dispositivos ni
-los enlaces publicos de apertura.
+En OpenDoors, las vistas y la validacion de licencia tambien restringen
+las API de dispositivos y los enlaces publicos de empresas sin licencia vigente.
 
 modulos.habilitado es el interruptor global: si vale 0, bloquea el panel,
 las paginas directas, los enlaces publicos y las API de dispositivos,
