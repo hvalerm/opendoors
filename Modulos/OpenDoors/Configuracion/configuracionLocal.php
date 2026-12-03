@@ -54,7 +54,7 @@ try {
                     http_response_code(422);
                 } else {
                     $stmt = getOpenDoorsPDO()->prepare(
-                        'UPDATE locales SET nombreLocal = ?, direccionLocal = ?, zonaHoraria = ?, eliminado = ?
+                        'UPDATE v_od_locales SET nombreLocal = ?, direccionLocal = ?, zonaHoraria = ?, eliminado = ?
                          WHERE idLocal = ? AND idEmpresa = ?'
                     );
                     $stmt->execute([$local['nombreLocal'], $local['direccionLocal'], $local['zonaHoraria'],

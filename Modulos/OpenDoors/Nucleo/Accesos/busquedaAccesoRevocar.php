@@ -24,8 +24,8 @@ try {
         'SELECT a.idAcceso AS id_acceso, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.nombreLocal AS nombre_local, ? AS nombre_empresa,
                 a.ejecutado, a.habilitado, l.zonaHoraria,
                 (? BETWEEN a.activoDesde AND a.activoHasta AND a.habilitado = 1 AND a.ejecutado = 0) AS en_rango
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idEmpresa = ? AND a.visible = 1
          ORDER BY a.idAcceso DESC'
     );

@@ -55,8 +55,8 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
         $pdo->beginTransaction();
         $stmt = $pdo->prepare(
             'SELECT m.idLocal AS id_local, m.idEmpresa AS id_empresa, m.habilitado, l.accionar
-             FROM microcontroladores m
-             INNER JOIN locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
+             FROM v_od_microcontroladores m
+             INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
              WHERE m.idMicrocontrolador = ? AND l.eliminado = 0'
         );
         $stmt->execute([$idMicrocontrolador]);
@@ -67,7 +67,7 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
             responderDispositivo(404, false, 'Unidad de control no encontrada.');
         }
         $local = bloquearLocalApertura($pdo, (int) $micro['id_local'], (int) $micro['id_empresa']);
-        $stmt = $pdo->prepare('SELECT habilitado FROM microcontroladores WHERE idMicrocontrolador = ?
+        $stmt = $pdo->prepare('SELECT habilitado FROM v_od_microcontroladores WHERE idMicrocontrolador = ?
             AND idLocal = ? AND idEmpresa = ? FOR UPDATE');
         $stmt->execute([$idMicrocontrolador, $micro['id_local'], $micro['id_empresa']]);
         $habilitado = $stmt->fetchColumn();
@@ -87,7 +87,7 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
         }
         $accionar = $solicitud && $solicitud['estado'] === 'pendiente' ? 1 : 0;
         if (!$restablecer) {
-            $pdo->prepare('UPDATE microcontroladores SET ultimaConsulta = UTC_TIMESTAMP() WHERE idMicrocontrolador = ?')
+            $pdo->prepare('UPDATE v_od_microcontroladores SET ultimaConsulta = UTC_TIMESTAMP() WHERE idMicrocontrolador = ?')
                 ->execute([$idMicrocontrolador]);
         }
         if ($operacion !== OperacionDispositivo::Consulta && $accionar === 1) {

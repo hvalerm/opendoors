@@ -19,8 +19,8 @@ try {
                 l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local, ? AS nombre_empresa,
                 a.ejecutado, a.habilitado, l.zonaHoraria,
                 (? BETWEEN a.activoDesde AND a.activoHasta AND a.habilitado = 1 AND a.ejecutado = 0) AS en_rango
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idEmpresa = ? AND a.visible = 1
          ORDER BY a.idAcceso DESC'
     );
@@ -28,9 +28,9 @@ try {
     $accesos = $stmt->fetchAll();
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal, l.nombreLocal, l.direccionLocal
-         FROM locales l
+         FROM v_od_locales l
          WHERE l.idEmpresa = ? AND (l.eliminado = 0 OR EXISTS (
-             SELECT 1 FROM accesos a WHERE a.idLocal = l.idLocal AND a.idEmpresa = l.idEmpresa AND a.visible = 1
+             SELECT 1 FROM v_od_accesos a WHERE a.idLocal = l.idLocal AND a.idEmpresa = l.idEmpresa AND a.visible = 1
          ))
          ORDER BY l.nombreLocal, l.direccionLocal, l.idLocal'
     );

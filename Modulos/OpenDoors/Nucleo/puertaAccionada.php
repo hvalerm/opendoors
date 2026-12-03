@@ -32,7 +32,7 @@ function obtenerLocal(int $idLocal, ?int $idEmpresa): ?array
 {
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal, l.idEmpresa, l.accionar, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local
-         FROM locales l
+         FROM v_od_locales l
          WHERE l.idLocal = ? AND l.eliminado = 0' .
         ($idEmpresa !== null ? ' AND l.idEmpresa = ?' : '')
     );
@@ -87,6 +87,14 @@ if (isset($_GET['estado'])) {
     $empresaEstado = $esHuesped ? ($permiso['id_empresa'] ?? null) : $empresaOpenDoors['id_empresa'];
     if ($idLocal && is_numeric($empresaEstado) && (int) $empresaEstado > 0
         && is_string($idSolicitud) && preg_match('/^[a-f0-9]{64}$/D', $idSolicitud)) {
+        try {
+            validarLicenciaOpenDoors(getOpenDoorsPDO(), (int) $empresaEstado);
+        } catch (PDOException $e) {
+            error_log('No se pudo autorizar la consulta de apertura: ' . $e->getMessage());
+            http_response_code($e->getCode() === '45000' ? 403 : 503);
+            echo json_encode(['error' => $e->getCode() === '45000' ? 'licencia' : 'bd']);
+            exit;
+        }
         try {
             $estadoTemporal = leerEstadoTemporal((int) $idLocal, (int) $empresaEstado, $idSolicitud);
             if ($estadoTemporal !== null) {

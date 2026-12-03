@@ -13,7 +13,7 @@ $error = '';
 try {
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal AS id_local, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local, l.habilitado
-         FROM locales l
+         FROM v_od_locales l
          WHERE l.idEmpresa = ? AND l.eliminado = 0
          ORDER BY l.nombreLocal, l.idLocal'
     );

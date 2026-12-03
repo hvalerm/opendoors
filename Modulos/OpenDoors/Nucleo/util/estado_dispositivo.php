@@ -23,7 +23,7 @@ function estadoDispositivoLocal(PDO $pdo, int $idLocal, int $idEmpresa, bool $bl
 {
     $stmt = $pdo->prepare(
         'SELECT m.habilitado, TIMESTAMPDIFF(SECOND, m.ultimaConsulta, UTC_TIMESTAMP()) AS segundos_sin_consulta
-         FROM microcontroladores m
+         FROM v_od_microcontroladores m
          WHERE m.idLocal = ? AND m.idEmpresa = ?' . ($bloquear ? ' FOR UPDATE' : '')
     );
     $stmt->execute([$idLocal, $idEmpresa]);

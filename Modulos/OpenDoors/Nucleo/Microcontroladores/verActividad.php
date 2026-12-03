@@ -15,8 +15,8 @@ try {
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT m.idMicrocontrolador AS id_microcontrolador, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local,
                 m.cantidadAperturasExitosas, m.cantidadAperturasFallidas
-         FROM microcontroladores m
-         INNER JOIN locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
+         FROM v_od_microcontroladores m
+         INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
          WHERE m.idEmpresa = ?
          ORDER BY m.idMicrocontrolador'
     );

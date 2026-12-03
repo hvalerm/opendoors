@@ -3,7 +3,7 @@ return static function (array $modulo, string $nombreWeb): array {
     require_once __DIR__ . '/Nucleo/util/db.php';
     $idEmpresa = (int) ($modulo['idEmpresa'] ?? $_SESSION['empresa_id']);
     $stmt = getOpenDoorsPDO()->prepare(
-        'SELECT idLocal, nombreLocal FROM locales
+        'SELECT idLocal, nombreLocal FROM v_od_locales
          WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
     );
     $stmt->execute([$idEmpresa]);

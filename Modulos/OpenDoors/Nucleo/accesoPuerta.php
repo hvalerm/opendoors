@@ -31,9 +31,9 @@ if (is_string($token) && preg_match('/^[A-Za-z0-9]{1,250}$/', $token)) {
                     (l.aperturaEstado = \'pendiente\' AND (l.accionar = 0 OR l.aperturaVenceEn <= UTC_TIMESTAMP())) AS resolver_local,
                     pendiente.idLocal AS local_pendiente,
                     (pendiente.accionar = 0 OR pendiente.aperturaVenceEn <= UTC_TIMESTAMP()) AS resolver_pendiente
-             FROM accesos a
-             INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-             LEFT JOIN locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
+             FROM v_od_accesos a
+             INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+             LEFT JOIN v_od_locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
                  AND pendiente.idEmpresa = a.idEmpresa AND pendiente.aperturaEstado = \'pendiente\'
              WHERE a.token = ? AND l.eliminado = 0'
         );

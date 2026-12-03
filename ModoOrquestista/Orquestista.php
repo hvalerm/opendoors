@@ -12,7 +12,9 @@ try {
     $multiempresa = count($empresas) > 1;
     $stmt = getPDO()->prepare(
         'SELECT m.idModulo, m.nombreModulo, m.habilitado AS modulo_habilitado, e.idEmpresa, e.nombreEmpresa,
-                (DATE(em.licenciaExpira) >= CURRENT_DATE) AS vigente
+                (CASE WHEN m.nombreModulo = \'OpenDoors\'
+                      THEN em.licenciaExpira > CURRENT_TIMESTAMP
+                      ELSE DATE(em.licenciaExpira) >= CURRENT_DATE END) AS vigente
          FROM empresas_cuentas ec
          INNER JOIN empresas e ON e.idEmpresa = ec.idEmpresa
          INNER JOIN empresas_modulos em ON em.idEmpresa = e.idEmpresa

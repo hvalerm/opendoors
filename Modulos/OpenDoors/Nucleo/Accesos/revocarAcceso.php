@@ -24,8 +24,8 @@ function cargarAcceso(PDO $pdo, int $idAcceso, int $idEmpresa): ?array
     $stmt = $pdo->prepare(
         'SELECT a.idAcceso AS id_acceso, a.idEmpresa AS id_empresa, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.nombreLocal AS nombre_local, ? AS nombre_empresa,
                 a.token, a.ejecutado, a.habilitado, l.zonaHoraria
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idAcceso, $idEmpresa]);
@@ -46,7 +46,7 @@ try {
         if (!hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) {
             $error = 'Solicitud no válida. Recarga la página e inténtalo de nuevo.';
         } elseif ($eliminar) {
-            $upd = $pdo->prepare('UPDATE accesos SET visible = 0 WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1');
+            $upd = $pdo->prepare('UPDATE v_od_accesos SET visible = 0 WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1');
             $upd->execute([$acceso['id_acceso'], $acceso['id_empresa']]);
             if ($upd->rowCount() === 1) {
                 $_SESSION['acceso_ocultado'][(int) $empresaOpenDoors['id_empresa']] = true;
@@ -56,7 +56,7 @@ try {
             $acceso = null;
         } else {
             $nuevo = $acceso['habilitado'] ? 0 : 1;
-            $upd = $pdo->prepare('UPDATE accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1');
+            $upd = $pdo->prepare('UPDATE v_od_accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1');
             $upd->execute([$nuevo, $acceso['id_acceso'], $acceso['id_empresa']]);
             $acceso = cargarAcceso($pdo, $idAcceso, (int) $empresaOpenDoors['id_empresa']);
             if ($acceso) {

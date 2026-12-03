@@ -51,9 +51,9 @@ try {
         'SELECT a.idAcceso AS id_acceso, a.idLocal AS id_local, a.idEmpresa AS id_empresa,
                 pendiente.idLocal AS local_pendiente,
                 (pendiente.accionar = 0 OR pendiente.aperturaVenceEn <= UTC_TIMESTAMP()) AS resolver_pendiente
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         LEFT JOIN locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         LEFT JOIN v_od_locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
              AND pendiente.idEmpresa = a.idEmpresa AND pendiente.aperturaEstado = \'pendiente\'
          WHERE a.token = ? AND a.ejecutado = 0 AND l.eliminado = 0'
     );
@@ -80,7 +80,7 @@ try {
     $stmt = $pdo->prepare(
         'SELECT idAcceso AS id_acceso, idLocal AS id_local, idEmpresa AS id_empresa,
                 activoDesde AS activo_desde, activoHasta AS activo_hasta, habilitado
-         FROM accesos WHERE idAcceso = ? AND idEmpresa = ? AND token = ? AND ejecutado = 0 FOR UPDATE'
+         FROM v_od_accesos WHERE idAcceso = ? AND idEmpresa = ? AND token = ? AND ejecutado = 0 FOR UPDATE'
     );
     $stmt->execute([$acceso['id_acceso'], $acceso['id_empresa'], $token]);
     $actual = $stmt->fetch();
@@ -103,7 +103,7 @@ try {
         responder(403, false, 'El acceso está fuera de su horario de vigencia.');
     }
 
-    $pendiente = $pdo->prepare("SELECT idLocal FROM locales WHERE aperturaIdAcceso = ? AND aperturaEstado = 'pendiente'");
+    $pendiente = $pdo->prepare("SELECT idLocal FROM v_od_locales WHERE aperturaIdAcceso = ? AND aperturaEstado = 'pendiente'");
     $pendiente->execute([$acceso['id_acceso']]);
     if ($pendiente->fetchColumn() !== false) {
         $pdo->commit();

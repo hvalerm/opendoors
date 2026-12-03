@@ -20,8 +20,9 @@ function bloquearLocalApertura(PDO $pdo, int $idLocal, int $idEmpresa): ?array
     if (!$pdo->inTransaction()) {
         throw new LogicException('El seguimiento de aperturas requiere una transaccion.');
     }
+    validarLicenciaOpenDoors($pdo, $idEmpresa);
     $stmt = $pdo->prepare('SELECT idLocal, idEmpresa, accionar, eliminado, habilitado,
-        aperturaId, aperturaEstado, aperturaVenceEn, aperturaIdAcceso FROM locales
+        aperturaId, aperturaEstado, aperturaVenceEn, aperturaIdAcceso FROM v_od_locales
         WHERE idLocal = ? AND idEmpresa = ? FOR UPDATE');
     $stmt->execute([$idLocal, $idEmpresa]);
     return $stmt->fetch() ?: null;
@@ -29,7 +30,8 @@ function bloquearLocalApertura(PDO $pdo, int $idLocal, int $idEmpresa): ?array
 
 function finalizarSolicitudApertura(PDO $pdo, array $solicitud, ResultadoApertura $resultado, string $ahora): array
 {
-    $stmt = $pdo->prepare("UPDATE locales SET aperturaEstado = ?, accionar = 0, aperturaIdAcceso = NULL
+    validarLicenciaOpenDoors($pdo, (int) $solicitud['idEmpresa']);
+    $stmt = $pdo->prepare("UPDATE v_od_locales SET aperturaEstado = ?, accionar = 0, aperturaIdAcceso = NULL
         WHERE idLocal = ? AND idEmpresa = ? AND aperturaId = ? AND aperturaEstado = 'pendiente'");
     $stmt->execute([$resultado->value, $solicitud['idLocal'], $solicitud['idEmpresa'], $solicitud['idSolicitud']]);
     if ($stmt->rowCount() !== 1) {
@@ -38,21 +40,21 @@ function finalizarSolicitudApertura(PDO $pdo, array $solicitud, ResultadoApertur
     $parametros = [$solicitud['idLocal'], $solicitud['idEmpresa']];
     if ($resultado === ResultadoApertura::Exitosa) {
         if ($solicitud['idAcceso'] !== null) {
-            $acceso = $pdo->prepare('UPDATE accesos SET ejecutado = 1 WHERE idAcceso = ? AND idEmpresa = ? AND ejecutado = 0');
+            $acceso = $pdo->prepare('UPDATE v_od_accesos SET ejecutado = 1 WHERE idAcceso = ? AND idEmpresa = ? AND ejecutado = 0');
             $acceso->execute([$solicitud['idAcceso'], $solicitud['idEmpresa']]);
             if ($acceso->rowCount() !== 1) {
-                $acceso = $pdo->prepare('SELECT ejecutado FROM accesos WHERE idAcceso = ? AND idEmpresa = ? FOR UPDATE');
+                $acceso = $pdo->prepare('SELECT ejecutado FROM v_od_accesos WHERE idAcceso = ? AND idEmpresa = ? FOR UPDATE');
                 $acceso->execute([$solicitud['idAcceso'], $solicitud['idEmpresa']]);
                 if ((int) $acceso->fetchColumn() !== 1) {
                     throw new LogicException('No se pudo marcar como usado el acceso de la apertura.');
                 }
             }
         }
-        $pdo->prepare('UPDATE microcontroladores
+        $pdo->prepare('UPDATE v_od_microcontroladores
             SET cantidadAperturasExitosas = cantidadAperturasExitosas + 1, ultimaApertura = ?
             WHERE idLocal = ? AND idEmpresa = ?')->execute([$ahora, ...$parametros]);
     } elseif ($resultado === ResultadoApertura::Fallida) {
-        $pdo->prepare('UPDATE microcontroladores
+        $pdo->prepare('UPDATE v_od_microcontroladores
             SET cantidadAperturasFallidas = cantidadAperturasFallidas + 1
             WHERE idLocal = ? AND idEmpresa = ?')->execute($parametros);
     }
@@ -117,7 +119,7 @@ function emitirSolicitudApertura(PDO $pdo, int $idLocal, int $idEmpresa, ?int $i
     $idSolicitud = bin2hex(random_bytes(32));
     $venceEn = (new DateTimeImmutable($ahora, new DateTimeZone('UTC')))
         ->modify('+30 seconds')->format('Y-m-d H:i:s');
-    $pdo->prepare("UPDATE locales SET accionar = 1, aperturaId = ?, aperturaEstado = 'pendiente',
+    $pdo->prepare("UPDATE v_od_locales SET accionar = 1, aperturaId = ?, aperturaEstado = 'pendiente',
         aperturaVenceEn = ?, aperturaIdAcceso = ? WHERE idLocal = ? AND idEmpresa = ?")
         ->execute([$idSolicitud, $venceEn, $idAcceso, $idLocal, $idEmpresa]);
     if ($local['aperturaId'] !== null) {

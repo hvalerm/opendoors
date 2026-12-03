@@ -35,7 +35,7 @@ try {
     if ($idLocal) {
         $stmt = $pdo->prepare(
             'SELECT l.idLocal AS id_local, l.idEmpresa AS id_empresa, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local, ? AS nombre_empresa, l.habilitado, l.zonaHoraria
-             FROM locales l
+             FROM v_od_locales l
              WHERE l.idLocal = ? AND l.idEmpresa = ? AND l.eliminado = 0'
         );
         $stmt->execute([$empresaOpenDoors['nombre_empresa'], $idLocal, (int) $empresaOpenDoors['id_empresa']]);
@@ -53,7 +53,7 @@ try {
             $error = 'La fecha "Activo hasta" debe ser posterior a "Activo desde".';
         } else {
             $ins = $pdo->prepare(
-                'INSERT INTO accesos (activoDesde, activoHasta, idLocal, idEmpresa, token) VALUES (?, ?, ?, ?, ?)'
+                'INSERT INTO v_od_accesos (activoDesde, activoHasta, idLocal, idEmpresa, token) VALUES (?, ?, ?, ?, ?)'
             );
             for ($intento = 0; $intento < 5 && !$creado; $intento++) {
                 $token = generarToken();

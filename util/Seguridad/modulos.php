@@ -7,7 +7,10 @@ function moduloDisponible(int $idEmpresa, string $nombreModulo): bool
     $stmt = getPDO()->prepare(
         'SELECT m.nombreModulo FROM empresas_modulos em
          INNER JOIN modulos m ON m.idModulo = em.idModulo
-         WHERE em.idEmpresa = ? AND m.habilitado = 1 AND em.habilitado = 1 AND DATE(em.licenciaExpira) >= CURRENT_DATE'
+         WHERE em.idEmpresa = ? AND m.habilitado = 1 AND em.habilitado = 1
+           AND CASE WHEN m.nombreModulo = \'OpenDoors\'
+                    THEN em.licenciaExpira > CURRENT_TIMESTAMP
+                    ELSE DATE(em.licenciaExpira) >= CURRENT_DATE END'
     );
     $stmt->execute([$idEmpresa]);
     return in_array($nombreModulo, $stmt->fetchAll(PDO::FETCH_COLUMN), true);

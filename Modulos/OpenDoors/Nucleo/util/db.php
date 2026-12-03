@@ -6,11 +6,28 @@ define('DB_NAME_OPENDOORS', getenv('DB_NAME_OPENDOORS'));
 function getOpenDoorsPDO(): PDO
 {
     static $pdo = null;
-    return $pdo ??= crearConexionPDO(DB_NAME_OPENDOORS, '+00:00');
+    if ($pdo === null) {
+        $conexion = crearConexionPDO(DB_NAME_OPENDOORS, '+00:00');
+        $conexion->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $pdo = $conexion;
+    }
+    return $pdo;
 }
 
 function getOpenDoorsMySQLi(): mysqli
 {
     static $mysqli = null;
-    return $mysqli ??= crearConexionMySQLi(DB_NAME_OPENDOORS, '+00:00');
+    if ($mysqli === null) {
+        $conexion = crearConexionMySQLi(DB_NAME_OPENDOORS, '+00:00');
+        $conexion->query('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $mysqli = $conexion;
+    }
+    return $mysqli;
+}
+
+function validarLicenciaOpenDoors(PDO $pdo, int $idEmpresa): void
+{
+    $stmt = $pdo->prepare('CALL sp_od_validar_licencia(?)');
+    $stmt->execute([$idEmpresa]);
+    $stmt->closeCursor();
 }

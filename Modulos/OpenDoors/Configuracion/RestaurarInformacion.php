@@ -28,7 +28,7 @@ try {
     } else {
         $pdo = getOpenDoorsPDO();
         $stmt = $pdo->prepare(
-            'SELECT idLocal, nombreLocal FROM locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
+            'SELECT idLocal, nombreLocal FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
         );
         $stmt->execute([$idEmpresa]);
         $locales = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -62,7 +62,7 @@ try {
                 } else {
                     $ahora = ahoraVigenciaAccesos();
                     $filtro = ' WHERE idEmpresa = ? AND idLocal IN
-                        (SELECT idLocal FROM locales WHERE idEmpresa = ? AND eliminado = 0'
+                        (SELECT idLocal FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0'
                         . ($alcance === 'todos' ? ')' : ' AND idLocal = ?)');
                     $parametros = [$idEmpresa, $idEmpresa];
                     if ($alcance !== 'todos') {
@@ -71,19 +71,19 @@ try {
 
                     $pdo->beginTransaction();
                     if (isset($seleccion['ultimaApertura'])) {
-                        $pdo->prepare('UPDATE microcontroladores SET ultimaApertura = ?' . $filtro)
+                        $pdo->prepare('UPDATE v_od_microcontroladores SET ultimaApertura = ?' . $filtro)
                             ->execute([$ahora, ...$parametros]);
                     }
                     if (isset($seleccion['cantidadAperturasExitosas'])) {
-                        $pdo->prepare('UPDATE microcontroladores SET cantidadAperturasExitosas = 0' . $filtro)
+                        $pdo->prepare('UPDATE v_od_microcontroladores SET cantidadAperturasExitosas = 0' . $filtro)
                             ->execute($parametros);
                     }
                     if (isset($seleccion['cantidadAperturasFallidas'])) {
-                        $pdo->prepare('UPDATE microcontroladores SET cantidadAperturasFallidas = 0' . $filtro)
+                        $pdo->prepare('UPDATE v_od_microcontroladores SET cantidadAperturasFallidas = 0' . $filtro)
                             ->execute($parametros);
                     }
                     if (isset($seleccion['accesosInservibles'])) {
-                        $pdo->prepare('UPDATE accesos SET visible = 0' . $filtro
+                        $pdo->prepare('UPDATE v_od_accesos SET visible = 0' . $filtro
                             . ' AND visible = 1 AND (activoHasta < ? OR ejecutado = 1)')
                             ->execute([...$parametros, $ahora]);
                     }

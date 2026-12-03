@@ -38,8 +38,8 @@ function cargarAcceso(PDO $pdo, int $idAcceso, int $idEmpresa): ?array
     $stmt = $pdo->prepare(
         'SELECT a.idAcceso AS id_acceso, a.idEmpresa AS id_empresa, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.nombreLocal AS nombre_local, ? AS nombre_empresa,
                 a.token, a.ejecutado, a.habilitado, l.zonaHoraria, l.idLocal AS id_local
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idAcceso, $idEmpresa]);
@@ -62,7 +62,7 @@ try {
             $error = 'Solicitud no válida. Recarga la página e inténtalo de nuevo.';
         } elseif ($accion === 'toggle') {
             $nuevo = $acceso['habilitado'] ? 0 : 1;
-            $pdo->prepare('UPDATE accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1')
+            $pdo->prepare('UPDATE v_od_accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1')
                 ->execute([$nuevo, $acceso['id_acceso'], $acceso['id_empresa']]);
             $mensaje = $nuevo ? 'El acceso fue habilitado.' : 'El acceso fue deshabilitado.';
         } elseif ($accion === 'actualizar') {
@@ -71,7 +71,7 @@ try {
             $idLocalNuevo = filter_var($_POST['id_local'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $ejecutadoNuevo = ($_POST['ejecutado'] ?? '') === '1' ? 1 : 0;
             $habilitadoNuevo = ($_POST['habilitado'] ?? '') === '1' ? 1 : 0;
-            $chk = $pdo->prepare('SELECT zonaHoraria FROM locales WHERE idLocal = ? AND idEmpresa = ? AND eliminado = 0');
+            $chk = $pdo->prepare('SELECT zonaHoraria FROM v_od_locales WHERE idLocal = ? AND idEmpresa = ? AND eliminado = 0');
             $chk->execute([$idLocalNuevo ?: 0, $acceso['id_empresa']]);
             $zonaDestino = $chk->fetchColumn();
             $d1 = $zonaDestino !== false ? fechaAccesoEnUtc($desde, $zonaDestino) : null;
@@ -98,7 +98,7 @@ try {
                 $error = 'La fecha "Activo hasta" debe ser posterior a "Activo desde".';
             } else {
                 $pdo->prepare(
-                    'UPDATE accesos SET activoDesde = ?, activoHasta = ?, idLocal = ?, ejecutado = ?, habilitado = ?
+                    'UPDATE v_od_accesos SET activoDesde = ?, activoHasta = ?, idLocal = ?, ejecutado = ?, habilitado = ?
                      WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1'
                 )->execute([
                     $d1, $d2, $idLocalNuevo,
@@ -126,7 +126,7 @@ $locales = [];
 if ($acceso) {
     try {
         $st = getOpenDoorsPDO()->prepare('SELECT idLocal AS id_local, nombreLocal AS nombre_local, zonaHoraria
-            FROM locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal');
+            FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal');
         $st->execute([$acceso['id_empresa']]);
         $locales = $st->fetchAll();
     } catch (PDOException $e) {

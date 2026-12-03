@@ -28,8 +28,8 @@ try {
         'SELECT m.idMicrocontrolador AS id_microcontrolador, l.nombreLocal AS nombre_local, ? AS nombre_empresa,
                 m.ultimaConsulta, m.ultimaApertura, m.habilitado,
                 TIMESTAMPDIFF(SECOND, m.ultimaConsulta, UTC_TIMESTAMP()) AS segundos_sin_consulta
-         FROM microcontroladores m
-         INNER JOIN locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
+         FROM v_od_microcontroladores m
+         INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
          WHERE m.idEmpresa = ?
          ORDER BY m.idMicrocontrolador'
     );

@@ -27,8 +27,8 @@ function cargarDispositivosDashboard(PDO $pdo, int $idEmpresa): array
         'SELECT l.nombreLocal AS nombre_local, l.zonaHoraria, m.idMicrocontrolador AS id_microcontrolador,
                 m.habilitado, m.cantidadAperturasExitosas, m.cantidadAperturasFallidas, m.ultimaConsulta, m.ultimaApertura,
                 TIMESTAMPDIFF(SECOND, m.ultimaConsulta, UTC_TIMESTAMP()) AS seg
-         FROM microcontroladores m
-         INNER JOIN locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
+         FROM v_od_microcontroladores m
+         INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
          WHERE m.idEmpresa = ? ORDER BY m.cantidadAperturasExitosas DESC, l.nombreLocal'
     );
     $q->execute([$idEmpresa]);
@@ -93,7 +93,7 @@ try {
 
     // Locales
     $q = $pdo->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(habilitado = 1), 0) AS ok, COALESCE(SUM(accionar = 1), 0) AS pend
-                        FROM locales WHERE idEmpresa = ? AND eliminado = 0');
+                        FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0');
     $q->execute([$idEmpresa]);
     $r = $q->fetch();
     $k['locales'] = (int) $r['total'];
@@ -106,7 +106,7 @@ try {
                 COALESCE(SUM(habilitado = 1 AND ejecutado = 0 AND activoDesde > ?), 0) AS proximos,
                 COALESCE(SUM(ejecutado = 1), 0) AS usados,
                 COALESCE(SUM(habilitado = 0 AND ejecutado = 0), 0) AS revocados
-         FROM accesos WHERE idEmpresa = ? AND visible = 1'
+         FROM v_od_accesos WHERE idEmpresa = ? AND visible = 1'
     );
     $q->execute([$ahora, $ahora, $idEmpresa]);
     $r = $q->fetch();
@@ -117,8 +117,8 @@ try {
     // Próximas llegadas y accesos vigentes sin usar
     $q = $pdo->prepare(
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria, (a.activoDesde > ?) AS futuro
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta >= ?
          ORDER BY a.activoDesde LIMIT 5'
     );
@@ -127,16 +127,16 @@ try {
 
     // Accesos vencidos que nunca se usaron
     $q = $pdo->prepare(
-        'SELECT COUNT(*) FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+        'SELECT COUNT(*) FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?'
     );
     $q->execute([$idEmpresa, $ahora]);
     $k['no_usados'] = (int) $q->fetchColumn();
     $q = $pdo->prepare(
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria
-         FROM accesos a
-         INNER JOIN locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?
          ORDER BY a.activoHasta DESC LIMIT 5'
     );
@@ -158,9 +158,9 @@ try {
 
     // Locales habilitados sin dispositivo
     $q = $pdo->prepare(
-        'SELECT l.nombreLocal AS nombre_local FROM locales l
+        'SELECT l.nombreLocal AS nombre_local FROM v_od_locales l
          WHERE l.idEmpresa = ? AND l.eliminado = 0 AND l.habilitado = 1
-           AND NOT EXISTS (SELECT 1 FROM microcontroladores m WHERE m.idLocal = l.idLocal AND m.idEmpresa = l.idEmpresa)'
+           AND NOT EXISTS (SELECT 1 FROM v_od_microcontroladores m WHERE m.idLocal = l.idLocal AND m.idEmpresa = l.idEmpresa)'
     );
     $q->execute([$idEmpresa]);
     foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $n) {
