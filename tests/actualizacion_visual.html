@@ -90,6 +90,18 @@
         comprobar(fallo.estado.llamadas === 6, 'El reintento manual debe iniciar un nuevo ciclo.');
         fallo.iframe.remove();
 
+        var reanudacion = await crearPantalla(function () { return Promise.reject(new Error('red')); });
+        await espera(3300);
+        comprobar(reanudacion.estado.llamadas === 5 && reanudacion.estado.fallos[4] === true,
+            'Debe agotarse tras cinco fallos.');
+        reanudacion.iframe.style.display = 'none';
+        await espera(50);
+        reanudacion.iframe.style.display = '';
+        await espera(150);
+        comprobar(reanudacion.estado.llamadas === 6,
+            'Al volver a la vista debe reanudar la actualización automática sin pulsar Reintentar.');
+        reanudacion.iframe.remove();
+
         var agotamiento = await crearPantalla(function (numero, senal) {
             return new Promise(function (resolve, reject) {
                 senal.addEventListener('abort', function () { reject(new Error('tiempo agotado')); });

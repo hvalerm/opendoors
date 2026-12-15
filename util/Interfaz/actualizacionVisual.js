@@ -93,6 +93,10 @@
                 else intentos = 0;
             } else if (ahoraVisible && !activa) {
                 activa = true;
+                if (!bloqueada && agotada) {
+                    agotada = false;
+                    intentos = 0;
+                }
                 if (!bloqueada && !agotada && !peticion) programar(Math.floor(Math.random() * 501));
             }
         }

@@ -85,15 +85,16 @@ recibir datos nuevos. Se descartan respuestas anteriores a la pausa.
 El ciclo permite una sola peticion pendiente, 10 segundos de espera,
 0 a 500 ms aleatorios al regresar, un segundo despues de cada respuesta
 correcta y cinco intentos totales con esperas de 500 ms ante errores
-recuperables. Al agotarlos muestra error y reintento manual; ante 401 o
-403 se detiene. La cadencia visible incluye la duracion de la peticion.
+recuperables. Al agotarlos muestra error y reintento manual; al ocultar y
+volver a mostrar la vista inicia un nuevo ciclo. Ante 401 o 403 se detiene.
+La cadencia visible incluye la duracion de la peticion.
 La cancelacion desde el navegador no garantiza detener trabajo ya iniciado
 en el servidor. La sesion mantiene sus reglas de inactividad existentes.
 
 Validacion: tests\actualizacion_visual.html y su fixture ejercitan en
 navegador la pausa del iframe y de la pestana, peticiones anteriores,
 ausencia de solapamiento, restauracion del historial, limite de 10 segundos, cinco intentos,
-reintento manual, 401/403 y marcadores de ambas vistas. Pruebas con
+reintento manual, reanudacion tras agotamiento, 401/403 y marcadores de ambas vistas. Pruebas con
 respuestas simuladas: no miden CPU, SQL ni capacidad del despliegue.
 
 4. OPTIMIZAR LAS CONSULTAS SQL

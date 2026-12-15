@@ -147,8 +147,9 @@ al mostrarse. Mientras esperan indican que calculan los valores; una
 respuesta anterior a la pausa no se aplica. El ciclo espera un segundo
 tras cada respuesta correcta y admite hasta cinco intentos con pausas de
 500 ms; si fallan, muestra error y permite reintentar manualmente. Ante
-401 o 403 se detiene y muestra el motivo. La pausa no afecta las consultas
-de los dispositivos ni el seguimiento de aperturas.
+401 o 403 se detiene y muestra el motivo. Si una vista agotó los intentos,
+al ocultarla y volver a mostrarla inicia un nuevo ciclo automático. La pausa
+no afecta las consultas de los dispositivos ni el seguimiento de aperturas.
 Consultar los menus de ambos modulos y Orquestista.php antes de cambiar el
 contrato, las rutas o la navegacion multiempresa.
 
