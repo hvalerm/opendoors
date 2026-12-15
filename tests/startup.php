@@ -277,7 +277,7 @@ recFin();
         cantidadAperturasExitosas INTEGER NOT NULL DEFAULT 0, cantidadAperturasFallidas INTEGER NOT NULL DEFAULT 0)');
     $pdo->exec('CREATE TABLE accesos (idAcceso INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, idLocal INTEGER, idEmpresa INTEGER,
         activoDesde TEXT, activoHasta TEXT, ejecutado INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
-        visible INTEGER NOT NULL DEFAULT 1)');
+        eliminado INTEGER NOT NULL DEFAULT 0)');
     $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
         VALUES (999, 1, 'Local por defecto', 'Direccion')");
     comprobarStartup((int) $pdo->query('SELECT visible FROM locales WHERE idLocal = 999')->fetchColumn() === 1,
@@ -934,8 +934,8 @@ recFin();
         (704, 1, 'Local otra empresa', 'Calle privada', 1)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
         VALUES ('FiltroHistorico', 702, 3, '2000-01-01 00:00:00', '2099-12-31 23:59:59')");
-    $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, visible)
-        VALUES ('FiltroOculto', 703, 3, '2000-01-01 00:00:00', '2099-12-31 23:59:59', 0)");
+    $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, eliminado)
+        VALUES ('FiltroOculto', 703, 3, '2000-01-01 00:00:00', '2099-12-31 23:59:59', 1)");
     $idOculto = (int) $pdo->query("SELECT idAcceso FROM accesos WHERE token = 'FiltroOculto'")->fetchColumn();
     foreach (['listarAccesos', 'busquedaAccesoRevocar'] as $vistaVigencia) {
         $respuesta = $request([], 'ModoOrquestista/OpenDoors/Accesos/' . $vistaVigencia);
@@ -952,7 +952,7 @@ recFin();
             && str_contains($respuesta['body'], 'id="f-enrango" data-col="7"'),
             'El listado debe ocultar el token y conservar los índices de los demás filtros.');
         comprobarStartup(preg_match('~<tr\b[^>]*>\s*<td>(?:<a\b[^>]*>)?' . $idOculto . '(?:</a>)?</td>~s', $respuesta['body']) === 0,
-            'Un acceso con visible = 0 aparece en ' . $vistaVigencia . '.');
+            'Un acceso con eliminado = 1 aparece en ' . $vistaVigencia . '.');
         if ($vistaVigencia === 'listarAccesos') {
             comprobarStartup(str_contains($respuesta['body'], 'id="f-local" data-col="3"')
                 && str_contains($respuesta['body'], 'role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="opciones-local"')
@@ -1049,7 +1049,7 @@ recFin();
         ('DashboardAjeno', 1, 1, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 0, 1)");
     $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
         VALUES (301, 3, 'Local no visible dashboard', 'Direccion', 0)");
-    $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, ejecutado, habilitado, visible) VALUES
+    $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, ejecutado, habilitado, eliminado) VALUES
         ('DashboardOcultoVigente', 301, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 0, 1, 0),
         ('DashboardOcultoFuturo', 301, 3, datetime('now', '+2 hours'), datetime('now', '+3 hours'), 0, 1, 0),
         ('DashboardOcultoUsado', 301, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 1, 1, 0),
@@ -1494,16 +1494,16 @@ PHP);
         && $contadoresInfo($pdo) === [201 => 0, 202 => 8, 203 => 9, 204 => 10]
         && (int) $pdo->query('SELECT cantidadAperturasFallidas FROM microcontroladores WHERE idMicrocontrolador = 201')->fetchColumn() === 3
         && $pdo->query('SELECT ultimaApertura FROM microcontroladores WHERE idMicrocontrolador = 201')->fetchColumn() === '2020-01-01 00:00:00'
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE token = 'RestVencido'")->fetchColumn() === 1,
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE token = 'RestVencido'")->fetchColumn() === 0,
         'La restauración individual alteró un local o campo no seleccionado.');
     $response = $request($embedInfo, $restaurarInfo, post: array_replace($postInfo, ['campos' => ['accesosInservibles']]));
     comprobarStartup($response['status'] === 303
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE token = 'RestVencido'")->fetchColumn() === 0
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE token = 'RestDeshabilitado'")->fetchColumn() === 0
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE token = 'RestUsado'")->fetchColumn() === 1
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE token = 'RestVencido'")->fetchColumn() === 1
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE token = 'RestDeshabilitado'")->fetchColumn() === 1
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE token = 'RestUsado'")->fetchColumn() === 0
         && (int) $pdo->query("SELECT habilitado FROM accesos WHERE token = 'RestVencido'")->fetchColumn() === 1,
         'La restauración de accesos no respeta el local o modifica el estado habilitado.');
-    $pdo->exec("UPDATE accesos SET visible = 1 WHERE token IN ('RestVencido', 'RestDeshabilitado')");
+    $pdo->exec("UPDATE accesos SET eliminado = 0 WHERE token IN ('RestVencido', 'RestDeshabilitado')");
     $desdeInfo = gmdate('Y-m-d H:i:s');
     $response = $request($embedInfo, $restaurarInfo, post: array_replace($postInfo, [
         'alcance' => 'todos', 'campos' => ['ultimaApertura', 'cantidadAperturasExitosas', 'cantidadAperturasFallidas', 'accesosInservibles'],
@@ -1511,7 +1511,7 @@ PHP);
     $hastaInfo = gmdate('Y-m-d H:i:s');
     $aperturasInfo = $pdo->query('SELECT idMicrocontrolador, ultimaApertura FROM microcontroladores
         WHERE idMicrocontrolador BETWEEN 201 AND 204')->fetchAll(PDO::FETCH_KEY_PAIR);
-    $accesosInfo = array_map('intval', $pdo->query("SELECT token, visible FROM accesos WHERE token LIKE 'Rest%'")->fetchAll(PDO::FETCH_KEY_PAIR));
+    $accesosInfo = array_map('intval', $pdo->query("SELECT token, eliminado FROM accesos WHERE token LIKE 'Rest%'")->fetchAll(PDO::FETCH_KEY_PAIR));
     comprobarStartup($response['status'] === 303
         && str_contains($request($embedInfo, $restaurarInfo)['body'], 'Información restaurada.')
         && $contadoresInfo($pdo) === [201 => 0, 202 => 0, 203 => 9, 204 => 10]
@@ -1520,8 +1520,8 @@ PHP);
         && $aperturasInfo[201] >= $desdeInfo && $aperturasInfo[201] <= $hastaInfo
         && $aperturasInfo[202] === $aperturasInfo[201]
         && $aperturasInfo[203] === '2020-01-01 00:00:00' && $aperturasInfo[204] === '2020-01-01 00:00:00'
-        && $accesosInfo == ['RestVencido' => 0, 'RestUsado' => 0, 'RestDeshabilitado' => 0, 'RestVigente' => 1,
-            'RestFuturo' => 1, 'RestEliminado' => 1, 'RestAjeno' => 1],
+        && $accesosInfo == ['RestVencido' => 1, 'RestUsado' => 1, 'RestDeshabilitado' => 1, 'RestVigente' => 0,
+            'RestFuturo' => 0, 'RestEliminado' => 0, 'RestAjeno' => 0],
         'Restaurar todos no respetó la hora UTC, la vigencia de accesos o el alcance por empresa y local.');
     comprobarStartup((int) $pdo->query("SELECT COUNT(*) FROM accesos WHERE token LIKE 'Rest%' AND habilitado = 0")->fetchColumn() === 1,
         'Restaurar accesos no debe modificar su estado habilitado.');
@@ -1890,24 +1890,24 @@ PHP);
         && str_contains($confirmarEliminar['body'], 'name="modo" value="eliminar"')
         && str_contains($confirmarEliminar['body'], '>Eliminar acceso</button>')
         && str_contains($confirmarEliminar['body'], 'busquedaAccesoRevocar?modo=eliminar&amp;embed=1&amp;empresa=3')
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE idAcceso = $idEliminar")->fetchColumn() === 1,
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE idAcceso = $idEliminar")->fetchColumn() === 0,
         'La confirmación debe explicar el efecto y no cambiar datos al abrirse.');
     $postEliminar = ['id' => (string) $idEliminar, 'modo' => 'eliminar', 'empresa' => '3', 'embed' => '1',
         'csrf' => $csrf($confirmarEliminar)];
     $sinCsrf = $request([], $confirmar, post: array_replace($postEliminar, ['csrf' => '']));
     comprobarStartup(str_contains($sinCsrf['body'], 'Solicitud no válida.')
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE idAcceso = $idEliminar")->fetchColumn() === 1,
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE idAcceso = $idEliminar")->fetchColumn() === 0,
         'Eliminar sin CSRF válido no debe modificar el acceso.');
     $idAjeno = (int) $pdo->query("SELECT idAcceso FROM accesos WHERE token = 'TokenPrueba'")->fetchColumn();
     $ajeno = $request([], $confirmar, post: array_replace($postEliminar, ['id' => (string) $idAjeno]));
     comprobarStartup(str_contains($ajeno['body'], 'Acceso no encontrado')
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE idAcceso = $idAjeno")->fetchColumn() === 1
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE idAcceso = $idAjeno")->fetchColumn() === 0
         && $request([], $confirmar, post: array_replace($postEliminar, ['empresa' => '1']))['status'] === 403,
         'No debe permitir eliminar accesos de una empresa distinta o no vinculada.');
     $borrado = $request([], $confirmar, post: $postEliminar);
-    $registro = $pdo->query("SELECT visible, habilitado, ejecutado, token FROM accesos WHERE idAcceso = $idEliminar")->fetch(PDO::FETCH_ASSOC);
+    $registro = $pdo->query("SELECT eliminado, habilitado, ejecutado, token FROM accesos WHERE idAcceso = $idEliminar")->fetch(PDO::FETCH_ASSOC);
     comprobarStartup($borrado['status'] === 303 && $borrado['location'] === 'busquedaAccesoRevocar?modo=eliminar&embed=1&empresa=3'
-        && $registro !== false && (int) $registro['visible'] === 0 && (int) $registro['habilitado'] === 1
+        && $registro !== false && (int) $registro['eliminado'] === 1 && (int) $registro['habilitado'] === 1
         && (int) $registro['ejecutado'] === 0 && $registro['token'] === 'EliminarPrueba'
         && str_contains($request(['token' => 'EliminarPrueba'], 'accesoPuerta')['body'], 'Vigente desde'),
         'Eliminar debe ocultar el registro sin modificar la validez del enlace.');
@@ -2059,12 +2059,12 @@ PHP);
         'csrf' => $csrf($confirmarMulti)];
     $otraEmpresa = $request([], $confirmar, post: array_replace($postEliminarMulti, ['empresa' => '3']));
     comprobarStartup(str_contains($otraEmpresa['body'], 'Acceso no encontrado')
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE idAcceso = $idEliminarMulti")->fetchColumn() === 1
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE idAcceso = $idEliminarMulti")->fetchColumn() === 0
         && $request([], $confirmar, post: array_replace($postEliminarMulti, ['empresa' => '2']))['status'] === 403,
         'No debe ocultar accesos de otra empresa vinculada ni operar con licencia vencida.');
     $borradoMulti = $request([], $confirmar, post: $postEliminarMulti);
     comprobarStartup($borradoMulti['status'] === 303 && str_contains($borradoMulti['location'], 'empresa=1')
-        && (int) $pdo->query("SELECT visible FROM accesos WHERE idAcceso = $idEliminarMulti")->fetchColumn() === 0,
+        && (int) $pdo->query("SELECT eliminado FROM accesos WHERE idAcceso = $idEliminarMulti")->fetchColumn() === 1,
         'Eliminar debe modificar el acceso de la empresa elegida y conservar su contexto.');
     $pdo->exec("DELETE FROM accesos WHERE idAcceso = $idEliminarMulti");
     $selector = 'ModoOrquestista/OpenDoors/Accesos/SeleccionarLocalAcceso';

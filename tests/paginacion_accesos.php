@@ -30,7 +30,7 @@ if (!$mysql) {
 }
 $pdo->exec('CREATE TEMPORARY TABLE v_od_locales (idLocal INTEGER, idEmpresa INTEGER, nombreLocal VARCHAR(255), direccionLocal VARCHAR(255), zonaHoraria VARCHAR(255), visible INTEGER)');
 $pdo->exec('CREATE TEMPORARY TABLE v_od_accesos (idAcceso INTEGER, idLocal INTEGER, idEmpresa INTEGER,
-    activoDesde DATETIME, activoHasta DATETIME, ejecutado INTEGER, habilitado INTEGER, visible INTEGER)');
+    activoDesde DATETIME, activoHasta DATETIME, ejecutado INTEGER, habilitado INTEGER, eliminado INTEGER)');
 $pdo->exec("INSERT INTO v_od_locales VALUES
     (1, 1, 'Lócal principal', 'Calle 100%', 'America/Los_Angeles', 1),
     (2, 1, 'Otro local', 'Direccion', 'UTC', 1),
@@ -39,11 +39,11 @@ $pdo->exec("INSERT INTO v_od_locales VALUES
 $insertar = $pdo->prepare('INSERT INTO v_od_accesos VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
 for ($id = 1; $id <= 57; $id++) {
     $insertar->execute([$id, $id % 2 ? 1 : 2, 1, '2026-01-02 02:00:00',
-        '2026-01-03 02:00:00', $id % 2, 1, 1]);
+        '2026-01-03 02:00:00', $id % 2, 1, 0]);
 }
-$insertar->execute([100, 3, 2, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 1]);
-$insertar->execute([101, 1, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 0]);
-$insertar->execute([102, 4, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 1]);
+$insertar->execute([100, 3, 2, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 0]);
+$insertar->execute([101, 1, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 1]);
+$insertar->execute([102, 4, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 0]);
 
 $consultar = static function (array $parametros, bool $direccion = true) use ($pdo): array {
     return consultarListadoAccesos($pdo, 1, 'Empresa Uno', parametrosListadoAccesos($parametros), $direccion);
@@ -90,13 +90,13 @@ comprobarPaginacion($desde['total'] === 28 && $hasta['total'] === 29,
     'Los filtros de fechas deben respetar el día civil de cada local.');
 
 $insertar->execute([102, 2, 1, gmdate('Y-m-d H:i:s', time() - 3600),
-    gmdate('Y-m-d H:i:s', time() + 3600), 0, 1, 1]);
-$insertar->execute([103, 2, 1, null, null, 0, 1, 1]);
+    gmdate('Y-m-d H:i:s', time() + 3600), 0, 1, 0]);
+$insertar->execute([103, 2, 1, null, null, 0, 1, 0]);
 comprobarPaginacion($consultar(['f_id' => '102', 'f_enrango' => 'Sí'])['total'] === 1
     && $consultar(['f_id' => '103', 'f_enrango' => 'No'])['total'] === 1,
     'El filtro de disponibilidad debe coincidir con la presentación, incluso con fechas nulas.');
-$insertar->execute([104, 2, 1, '9999-12-31 23:59:59', '9999-12-31 23:59:59', 0, 1, 1]);
-$insertar->execute([105, 2, 1, '1000-01-01 00:00:00', '1000-01-01 00:00:00', 0, 1, 1]);
+$insertar->execute([104, 2, 1, '9999-12-31 23:59:59', '9999-12-31 23:59:59', 0, 1, 0]);
+$insertar->execute([105, 2, 1, '1000-01-01 00:00:00', '1000-01-01 00:00:00', 0, 1, 0]);
 comprobarPaginacion($consultar(['f_id' => '104', 'f_desde' => '9999-12-31'])['total'] === 1
     && $consultar(['f_id' => '105', 'f_hasta' => '1000-01-01'])['total'] === 1,
     'Los extremos de DATETIME deben poder filtrarse sin desbordamientos.');

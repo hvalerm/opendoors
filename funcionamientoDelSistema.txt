@@ -100,6 +100,11 @@ empresa; los filtros de fecha usan la zona horaria del local. La pagina y
 los filtros se conservan al abrir un acceso y regresar. Si se elimina el
 ultimo resultado de una pagina, se muestra la ultima pagina disponible.
 El codigo comun de consultas esta en Nucleo\util\listado_accesos.php.
+Los accesos usan accesos.eliminado: 0 no eliminado, 1 eliminado de la lista.
+Eliminar y restaurar accesos inservibles marcan eliminado = 1 sin borrar la
+fila ni cambiar habilitado. Los locales conservan locales.visible; no
+confundir ambos campos. La eliminacion de la lista no deshabilita el enlace
+publico, que mantiene sus validaciones de habilitado, uso y vigencia.
 
 4. PANEL Y MENU
 

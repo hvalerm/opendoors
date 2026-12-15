@@ -36,7 +36,7 @@ function cargarAcceso(PDO $pdo, int $idAcceso, int $idEmpresa): ?array
                 a.token, a.ejecutado, a.habilitado, l.zonaHoraria, l.idLocal AS id_local
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1'
+         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.eliminado = 0 AND l.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idAcceso, $idEmpresa]);
     return $stmt->fetch() ?: null;
@@ -58,7 +58,7 @@ try {
             $error = 'Solicitud no válida. Recarga la página e inténtalo de nuevo.';
         } elseif ($accion === 'toggle') {
             $nuevo = $acceso['habilitado'] ? 0 : 1;
-            $pdo->prepare('UPDATE v_od_accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1')
+            $pdo->prepare('UPDATE v_od_accesos SET habilitado = ? WHERE idAcceso = ? AND idEmpresa = ? AND eliminado = 0')
                 ->execute([$nuevo, $acceso['id_acceso'], $acceso['id_empresa']]);
             $mensaje = $nuevo ? 'El acceso fue habilitado.' : 'El acceso fue deshabilitado.';
         } elseif ($accion === 'actualizar') {
@@ -95,7 +95,7 @@ try {
             } else {
                 $pdo->prepare(
                     'UPDATE v_od_accesos SET activoDesde = ?, activoHasta = ?, idLocal = ?, ejecutado = ?, habilitado = ?
-                     WHERE idAcceso = ? AND idEmpresa = ? AND visible = 1'
+                     WHERE idAcceso = ? AND idEmpresa = ? AND eliminado = 0'
                 )->execute([
                     $d1, $d2, $idLocalNuevo,
                     $ejecutadoNuevo, $habilitadoNuevo, $acceso['id_acceso'], $acceso['id_empresa'],

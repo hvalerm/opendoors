@@ -83,8 +83,8 @@ try {
                             ->execute($parametros);
                     }
                     if (isset($seleccion['accesosInservibles'])) {
-                        $pdo->prepare('UPDATE v_od_accesos SET visible = 0' . $filtro
-                            . ' AND visible = 1 AND (activoHasta < ? OR ejecutado = 1)')
+                        $pdo->prepare('UPDATE v_od_accesos SET eliminado = 1' . $filtro
+                            . ' AND eliminado = 0 AND (activoHasta < ? OR ejecutado = 1)')
                             ->execute([...$parametros, $ahora]);
                     }
                     $pdo->commit();

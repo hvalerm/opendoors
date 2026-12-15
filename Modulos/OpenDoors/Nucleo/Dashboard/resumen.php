@@ -108,7 +108,7 @@ try {
                 COALESCE(SUM(a.habilitado = 0 AND a.ejecutado = 0), 0) AS revocados
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1'
+         WHERE a.idEmpresa = ? AND a.eliminado = 0 AND l.visible = 1'
     );
     $q->execute([$ahora, $ahora, $idEmpresa]);
     $r = $q->fetch();
@@ -121,7 +121,7 @@ try {
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria, (a.activoDesde > ?) AS futuro
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+         WHERE a.idEmpresa = ? AND a.eliminado = 0 AND l.visible = 1
            AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta >= ?
          ORDER BY a.activoDesde LIMIT 5'
     );
@@ -132,7 +132,7 @@ try {
     $q = $pdo->prepare(
         'SELECT COUNT(*) FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+         WHERE a.idEmpresa = ? AND a.eliminado = 0 AND l.visible = 1
            AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?'
     );
     $q->execute([$idEmpresa, $ahora]);
@@ -141,7 +141,7 @@ try {
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+         WHERE a.idEmpresa = ? AND a.eliminado = 0 AND l.visible = 1
            AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?
          ORDER BY a.activoHasta DESC LIMIT 5'
     );

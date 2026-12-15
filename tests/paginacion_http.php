@@ -77,9 +77,9 @@ PHP);
     $pdo->exec('CREATE TABLE v_od_locales (idLocal INTEGER, idEmpresa INTEGER, nombreLocal TEXT,
         direccionLocal TEXT, zonaHoraria TEXT, visible INTEGER)');
     $pdo->exec('CREATE TABLE v_od_accesos (idAcceso INTEGER, idLocal INTEGER, idEmpresa INTEGER, token TEXT,
-        activoDesde TEXT, activoHasta TEXT, ejecutado INTEGER, habilitado INTEGER, visible INTEGER)');
+        activoDesde TEXT, activoHasta TEXT, ejecutado INTEGER, habilitado INTEGER, eliminado INTEGER)');
     $pdo->exec("INSERT INTO v_od_locales VALUES (1, 1, 'Local principal', 'Calle', 'UTC', 1)");
-    $insertar = $pdo->prepare('INSERT INTO v_od_accesos VALUES (?, 1, 1, ?, ?, ?, 0, 1, 1)');
+    $insertar = $pdo->prepare('INSERT INTO v_od_accesos VALUES (?, 1, 1, ?, ?, ?, 0, 1, 0)');
     for ($i = 1; $i <= 51; $i++) {
         $insertar->execute([$i, 'token' . $i, '2026-01-01 00:00:00', '2099-01-01 00:00:00']);
     }
