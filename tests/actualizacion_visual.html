@@ -153,6 +153,24 @@
                 && doc.body.textContent.includes(vista === 'resumen' ? '2' : 'Inactivo'),
                 'La vista debe mostrar los nuevos datos al regresar.');
             iframeVista.remove();
+
+            var iframeAgotada = document.createElement('iframe');
+            iframeAgotada.src = 'actualizacion_visual_vista.php?vista=' + vista + '&fallos=1';
+            var cargadaAgotada = new Promise(function (resolve) { iframeAgotada.onload = resolve; });
+            document.body.appendChild(iframeAgotada);
+            await cargadaAgotada;
+            await espera(3300);
+            comprobar(iframeAgotada.contentWindow.llamadas === 5,
+                'La vista ' + vista + ' debe agotar los cinco intentos.');
+            iframeAgotada.style.display = 'none';
+            await espera(50);
+            iframeAgotada.style.display = '';
+            await espera(650);
+            comprobar(iframeAgotada.contentWindow.llamadas === 6
+                && iframeAgotada.contentDocument.body.textContent.includes(vista === 'resumen' ? '2' : 'Inactivo')
+                && iframeAgotada.contentDocument.querySelector('button').hidden,
+                'La vista ' + vista + ' debe reanudar y actualizarse tras agotarse.');
+            iframeAgotada.remove();
         }
         resultado.textContent = 'OK';
         document.title = 'OK';

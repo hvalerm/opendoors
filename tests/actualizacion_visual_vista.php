@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 $vista = $_GET['vista'] ?? '';
+$simularFallos = ($_GET['fallos'] ?? '') === '1';
 $archivos = [
     'resumen' => __DIR__ . '/../Modulos/OpenDoors/Nucleo/Dashboard/resumen.php',
     'estado' => __DIR__ . '/../Modulos/OpenDoors/Nucleo/Microcontroladores/verEstado.php',
@@ -50,6 +51,9 @@ if ($codigo === false || !preg_match('~<script>\s*(\(function \(\) \{.*?</script
     window.llamadas = 0;
     window.fetch = async function () {
         window.llamadas++;
+        if (<?= $simularFallos ? 'true' : 'false' ?> && window.llamadas <= 5) {
+            throw new Error('red');
+        }
         return { ok: true, status: 200, json: async function () {
             return <?= $vista === 'resumen'
                 ? "{ resumen: '<div class=\"tarjeta\"><div class=\"n\">2</div><div class=\"t\">Dispositivos activos</div></div>' }"
