@@ -28,9 +28,9 @@ function cargarLocal(int $idLocal, int $idEmpresa): ?array
 {
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal AS id_local, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local, ? AS nombre_empresa,
-                l.accionar, l.habilitado, l.eliminado, l.idEmpresa AS id_empresa, l.zonaHoraria
+                l.accionar, l.habilitado, l.visible, l.idEmpresa AS id_empresa, l.zonaHoraria
          FROM v_od_locales l
-         WHERE l.idLocal = ? AND l.idEmpresa = ? AND l.eliminado = 0'
+         WHERE l.idLocal = ? AND l.idEmpresa = ? AND l.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idLocal, $idEmpresa]);
     return $stmt->fetch() ?: null;
@@ -70,7 +70,7 @@ try {
                 $pdo = getOpenDoorsPDO();
                 $pdo->beginTransaction();
                 $bloqueado = bloquearLocalApertura($pdo, (int) $local['id_local'], $idEmpresa);
-                if (!$bloqueado || $bloqueado['eliminado'] || !$bloqueado['habilitado']) {
+                if (!$bloqueado || !$bloqueado['visible'] || !$bloqueado['habilitado']) {
                     throw new DomainException('El lugar ya no está disponible o está deshabilitado.');
                 }
                 $estadoDispositivo = estadoDispositivoLocal($pdo, (int) $local['id_local'], $idEmpresa, true);

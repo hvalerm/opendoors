@@ -28,7 +28,7 @@ try {
     } else {
         $pdo = getOpenDoorsPDO();
         $stmt = $pdo->prepare(
-            'SELECT idLocal, nombreLocal FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
+            'SELECT idLocal, nombreLocal FROM v_od_locales WHERE idEmpresa = ? AND visible = 1 ORDER BY nombreLocal, idLocal'
         );
         $stmt->execute([$idEmpresa]);
         $locales = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -55,14 +55,14 @@ try {
 
                 if (!$locales || ($alcance !== 'todos' && !isset($locales[$alcance]))) {
                     http_response_code(422);
-                    $error = 'Selecciona un local no eliminado de tu empresa o todos los lugares disponibles.';
+                    $error = 'Selecciona un local visible de tu empresa o todos los lugares disponibles.';
                 } elseif (!$validos) {
                     http_response_code(422);
                     $error = 'Selecciona al menos un dato válido para restaurar.';
                 } else {
                     $ahora = ahoraVigenciaAccesos();
                     $filtro = ' WHERE idEmpresa = ? AND idLocal IN
-                        (SELECT idLocal FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0'
+                        (SELECT idLocal FROM v_od_locales WHERE idEmpresa = ? AND visible = 1'
                         . ($alcance === 'todos' ? ')' : ' AND idLocal = ?)');
                     $parametros = [$idEmpresa, $idEmpresa];
                     if ($alcance !== 'todos') {
@@ -126,13 +126,13 @@ session_write_close();
             <p class="aviso" role="status">Información restaurada.</p>
         <?php endif; ?>
         <?php if ($locales): ?>
-            <p class="intro">Elige el alcance y marca solo los datos que quieras restablecer. Los lugares eliminados no se incluyen.</p>
+            <p class="intro">Elige el alcance y marca solo los datos que quieras restablecer. Los lugares no visibles en OpenDoors no se incluyen.</p>
             <form method="post">
                 <input type="hidden" name="csrf" value="<?= $h($_SESSION['csrf']) ?>">
                 <input type="hidden" name="empresa" value="<?= (int) $idEmpresa ?>">
                 <label for="alcance">Lugares</label>
                 <select id="alcance" name="alcance" required>
-                    <option value="todos"<?= !isset($locales[$alcance]) ? ' selected' : '' ?>>Todos los lugares no eliminados</option>
+                    <option value="todos"<?= !isset($locales[$alcance]) ? ' selected' : '' ?>>Todos los lugares visibles en OpenDoors</option>
                     <?php foreach ($locales as $id => $nombre): ?>
                         <option value="<?= $h($id) ?>"<?= $alcance === (string) $id ? ' selected' : '' ?>><?= $h($nombre) ?></option>
                     <?php endforeach; ?>
@@ -157,7 +157,7 @@ session_write_close();
                 <button type="submit">Restaurar</button>
             </form>
         <?php elseif ($error === ''): ?>
-            <p>Tu empresa no tiene lugares no eliminados.</p>
+            <p>Tu empresa no tiene lugares visibles en OpenDoors.</p>
         <?php endif; ?>
     </main>
     <?php if ($locales): ?>

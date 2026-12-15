@@ -32,7 +32,7 @@ try {
     $creada = true;
     $admin->exec("USE `$base`");
     $admin->exec('CREATE TABLE locales (idLocal int PRIMARY KEY, idEmpresa int NOT NULL,
-        accionar boolean NOT NULL DEFAULT 0, eliminado boolean NOT NULL DEFAULT 0,
+        accionar boolean NOT NULL DEFAULT 0, visible boolean NOT NULL DEFAULT 0,
         habilitado boolean NOT NULL DEFAULT 1, UNIQUE KEY (idLocal, idEmpresa)) ENGINE=InnoDB');
     $admin->exec('CREATE TABLE accesos (idAcceso int PRIMARY KEY, idEmpresa int NOT NULL,
         idLocal int NOT NULL, ejecutado boolean NOT NULL DEFAULT 0,
@@ -44,7 +44,7 @@ try {
         ultimaConsulta datetime NULL, habilitado boolean NOT NULL DEFAULT 1) ENGINE=InnoDB');
     $admin->exec('CREATE TABLE solicitudes_apertura (idSolicitud char(64) PRIMARY KEY) ENGINE=InnoDB');
     $admin->exec("INSERT INTO solicitudes_apertura VALUES ('resultado-antiguo')");
-    $admin->exec('INSERT INTO locales (idLocal,idEmpresa,accionar,eliminado) VALUES (1,1,1,0), (2,2,0,0)');
+    $admin->exec('INSERT INTO locales (idLocal,idEmpresa,accionar,visible) VALUES (1,1,1,1), (2,2,0,1)');
     $admin->exec("INSERT INTO microcontroladores (idMicrocontrolador,idLocal,idEmpresa,ultimaApertura,
         cantidadAperturasExitosas,cantidadAperturasFallidas) VALUES
         (1,1,1,'2020-01-01 00:00:00',5,0), (2,1,1,'2020-01-01 00:00:00',0,0),

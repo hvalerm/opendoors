@@ -369,7 +369,7 @@ try {
 
     $configurar = 'ModoOrquestista/Configuracion/OpenDoors/configuracionLocal.php?id=1';
     $r = $request($configurar, ['csrf' => $csrf($request($configurar)), 'nombreLocal' => 'LocalConfigurado',
-        'direccionLocal' => 'DireccionConfigurada', 'zonaHoraria' => 'America/Lima', 'eliminado' => '0']);
+        'direccionLocal' => 'DireccionConfigurada', 'zonaHoraria' => 'America/Lima', 'visible' => '1']);
     comprobar($r['status'] === 303
         && $puertas->query('SELECT nombreLocal FROM locales WHERE idLocal = 1')->fetchColumn() === 'LocalConfigurado',
         'La configuracion no escribe en OpenDoors.');

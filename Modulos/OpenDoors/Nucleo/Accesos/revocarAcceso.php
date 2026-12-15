@@ -27,7 +27,7 @@ function cargarAcceso(PDO $pdo, int $idAcceso, int $idEmpresa): ?array
                 a.token, a.ejecutado, a.habilitado, l.zonaHoraria
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1'
+         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idAcceso, $idEmpresa]);
     return $stmt->fetch() ?: null;

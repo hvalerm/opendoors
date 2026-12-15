@@ -33,7 +33,7 @@ function obtenerLocal(int $idLocal, ?int $idEmpresa): ?array
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal, l.idEmpresa, l.accionar, l.nombreLocal AS nombre_local, l.direccionLocal AS direccion_local
          FROM v_od_locales l
-         WHERE l.idLocal = ? AND l.eliminado = 0' .
+         WHERE l.idLocal = ? AND l.visible = 1' .
         ($idEmpresa !== null ? ' AND l.idEmpresa = ?' : '')
     );
     $stmt->execute($idEmpresa !== null ? [$idLocal, $idEmpresa] : [$idLocal]);

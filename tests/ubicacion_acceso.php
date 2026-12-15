@@ -88,13 +88,13 @@ PHP,
     $pdo = new PDO('sqlite:' . $base, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $archivos[] = $base;
     $pdo->exec("CREATE TABLE v_od_locales (idLocal INTEGER, idEmpresa INTEGER, nombreLocal TEXT, direccionLocal TEXT,
-        zonaHoraria TEXT, latitud TEXT, longitud TEXT, eliminado INTEGER, habilitado INTEGER, accionar INTEGER,
+        zonaHoraria TEXT, latitud TEXT, longitud TEXT, visible INTEGER, habilitado INTEGER, accionar INTEGER,
         aperturaId TEXT, aperturaEstado TEXT, aperturaVenceEn TEXT, aperturaIdAcceso INTEGER)");
     $pdo->exec("CREATE TABLE v_od_accesos (idAcceso INTEGER, idLocal INTEGER, idEmpresa INTEGER, token TEXT,
         activoDesde TEXT, activoHasta TEXT, habilitado INTEGER, ejecutado INTEGER)");
     $pdo->exec("CREATE TABLE v_od_microcontroladores (idLocal INTEGER, idEmpresa INTEGER, habilitado INTEGER,
         ultimaConsulta TEXT, cantidadAperturasExitosas INTEGER, cantidadAperturasFallidas INTEGER, ultimaApertura TEXT)");
-    $pdo->exec("INSERT INTO v_od_locales VALUES (1, 1, 'Lugar', 'Dirección', 'UTC', 0, 0, 0, 1, 0, NULL, NULL, NULL, NULL)");
+    $pdo->exec("INSERT INTO v_od_locales VALUES (1, 1, 'Lugar', 'Dirección', 'UTC', 0, 0, 1, 1, 0, NULL, NULL, NULL, NULL)");
     $pdo->exec("INSERT INTO v_od_accesos VALUES (1, 1, 1, 'Prueba', '2000-01-01 00:00:00', '2099-01-01 00:00:00', 1, 0)");
     $pdo->exec("INSERT INTO v_od_microcontroladores VALUES (1, 1, 1, CURRENT_TIMESTAMP, 0, 0, NULL)");
     putenv('OD_GPS_TEST_DB=' . $base);
@@ -133,6 +133,9 @@ PHP;
     comprobarUbicacion($estado === 200 && $estadoFicha === 200
         && str_contains($lista, '<dt>Latitud</dt><dd>No indicado</dd>')
         && str_contains($lista, '<dt>Longitud</dt><dd>No indicado</dd>')
+        && str_contains($lista, '<dt>Visible en OpenDoors</dt><dd>Sí</dd>')
+        && str_contains($ficha, '<label for="visible">Visible en OpenDoors</label>')
+        && str_contains($ficha, '<option value="1" selected>Sí</option>')
         && str_contains($ficha, 'id="latitud" value="No indicado" readonly')
         && str_contains($ficha, 'id="longitud" value="No indicado" readonly'),
         'La configuración debe indicar cuando faltan ambas coordenadas.');
@@ -193,6 +196,10 @@ PHP;
     [$estado] = $solicitar($api, ['token' => 'Prueba'] + $gps);
     comprobarUbicacion($estado === 200 && (int) $pdo->query('SELECT accionar FROM v_od_locales')->fetchColumn() === 1,
         'La API debe emitir la orden con ubicación válida.');
+    $pdo->exec('UPDATE v_od_locales SET visible = 0');
+    [$estado, $body] = $solicitar($api, ['token' => 'Prueba'] + $gps);
+    comprobarUbicacion($estado === 404 && (int) $pdo->query('SELECT ejecutado FROM v_od_accesos')->fetchColumn() === 0,
+        'Un acceso asociado a un lugar no visible no debe emitir una orden ni consumirse.');
     echo "OK: validación GPS y flujo de acceso.\n";
 } finally {
     $stmt = null;

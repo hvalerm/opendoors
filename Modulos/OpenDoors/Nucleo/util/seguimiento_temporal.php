@@ -35,7 +35,7 @@ try {
             $estado = 'sin_solicitud';
             $accionar = 0;
             $restante = 0;
-            if ($local && !$local['eliminado'] && $local['aperturaId'] === $argv[3]) {
+            if ($local && $local['visible'] && $local['aperturaId'] === $argv[3]) {
                 $ahora = ahoraAperturas($pdo);
                 $resultado = reconciliarSolicitudApertura($pdo, $local, $ahora);
                 $estado = $resultado['estado'];

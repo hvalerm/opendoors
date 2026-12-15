@@ -56,7 +56,7 @@ try {
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
          LEFT JOIN v_od_locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
              AND pendiente.idEmpresa = a.idEmpresa AND pendiente.aperturaEstado = \'pendiente\'
-         WHERE a.token = ? AND a.ejecutado = 0 AND l.eliminado = 0'
+         WHERE a.token = ? AND a.ejecutado = 0 AND l.visible = 1'
     );
     $stmt->execute([$token]);
     $acceso = $stmt->fetch();
@@ -70,7 +70,7 @@ try {
 
     $pdo->beginTransaction();
     $local = bloquearLocalApertura($pdo, (int) $acceso['id_local'], (int) $acceso['id_empresa']);
-    if (!$local || $local['eliminado']) {
+    if (!$local || !$local['visible']) {
         throw new DomainException('El local ya no está disponible.');
     }
     $anterior = reconciliarSolicitudApertura($pdo, $local, ahoraAperturas($pdo));

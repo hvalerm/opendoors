@@ -36,9 +36,9 @@ try {
                 $local['nombreLocal'] = $campo('nombreLocal');
                 $local['direccionLocal'] = $campo('direccionLocal');
                 $local['zonaHoraria'] = $campo('zonaHoraria');
-                $eliminado = $campo('eliminado');
-                if ($eliminado === '0' || $eliminado === '1') {
-                    $local['eliminado'] = (int) $eliminado;
+                $visible = $campo('visible');
+                if ($visible === '0' || $visible === '1') {
+                    $local['visible'] = (int) $visible;
                 }
 
                 if ($local['nombreLocal'] === '' || mb_strlen($local['nombreLocal'], 'UTF-8') > 50) {
@@ -47,18 +47,18 @@ try {
                     $error = 'Escribe una dirección de hasta 100 caracteres.';
                 } elseif (!in_array($local['zonaHoraria'], $zonas, true)) {
                     $error = 'Selecciona una zona horaria válida.';
-                } elseif ($eliminado !== '0' && $eliminado !== '1') {
-                    $error = 'Selecciona si el local está eliminado.';
+                } elseif ($visible !== '0' && $visible !== '1') {
+                    $error = 'Selecciona si el local debe estar visible en OpenDoors.';
                 }
                 if ($error !== '') {
                     http_response_code(422);
                 } else {
                     $stmt = getOpenDoorsPDO()->prepare(
-                        'UPDATE v_od_locales SET nombreLocal = ?, direccionLocal = ?, zonaHoraria = ?, eliminado = ?
+                        'UPDATE v_od_locales SET nombreLocal = ?, direccionLocal = ?, zonaHoraria = ?, visible = ?
                          WHERE idLocal = ? AND idEmpresa = ?'
                     );
                     $stmt->execute([$local['nombreLocal'], $local['direccionLocal'], $local['zonaHoraria'],
-                        $local['eliminado'], $idLocal, $idEmpresa]);
+                        $local['visible'], $idLocal, $idEmpresa]);
                     $_SESSION['configuracion_local_guardado'][$idEmpresa] = true;
                     header('Location: ' . $listaUrl, true, 303);
                     exit;
@@ -119,12 +119,12 @@ session_write_close();
                 <p id="avisoZonaHoraria" class="ayuda" role="status"></p>
                 <label for="nombreEmpresa">Empresa</label>
                 <input id="nombreEmpresa" value="<?= $h($local['nombreEmpresa']) ?>" readonly>
-                <label for="eliminado">Eliminado</label>
-                <select id="eliminado" name="eliminado" aria-describedby="ayudaEliminado">
-                    <option value="0"<?= !$local['eliminado'] ? ' selected' : '' ?>>No</option>
-                    <option value="1"<?= $local['eliminado'] ? ' selected' : '' ?>>Sí</option>
+                <label for="visible">Visible en OpenDoors</label>
+                <select id="visible" name="visible" aria-describedby="ayudaVisible">
+                    <option value="1"<?= $local['visible'] ? ' selected' : '' ?>>Sí</option>
+                    <option value="0"<?= !$local['visible'] ? ' selected' : '' ?>>No</option>
                 </select>
-                <p class="ayuda" id="ayudaEliminado">El local seguirá apareciendo aquí. Para restaurarlo, cambia esta opción a «No».</p>
+                <p class="ayuda" id="ayudaVisible">Si lo ocultas, el local no se mostrará ni se considerará en OpenDoors. Seguirá apareciendo aquí para que puedas volver a mostrarlo.</p>
                 <button type="submit">Guardar cambios</button>
             </form>
         <?php endif; ?>

@@ -36,7 +36,7 @@ function cargarAcceso(PDO $pdo, int $idAcceso, int $idEmpresa): ?array
                 a.token, a.ejecutado, a.habilitado, l.zonaHoraria, l.idLocal AS id_local
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1'
+         WHERE a.idAcceso = ? AND a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1'
     );
     $stmt->execute([empresaOpenDoors()['nombre_empresa'], $idAcceso, $idEmpresa]);
     return $stmt->fetch() ?: null;
@@ -67,7 +67,7 @@ try {
             $idLocalNuevo = filter_var($_POST['id_local'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $ejecutadoNuevo = ($_POST['ejecutado'] ?? '') === '1' ? 1 : 0;
             $habilitadoNuevo = ($_POST['habilitado'] ?? '') === '1' ? 1 : 0;
-            $chk = $pdo->prepare('SELECT zonaHoraria FROM v_od_locales WHERE idLocal = ? AND idEmpresa = ? AND eliminado = 0');
+            $chk = $pdo->prepare('SELECT zonaHoraria FROM v_od_locales WHERE idLocal = ? AND idEmpresa = ? AND visible = 1');
             $chk->execute([$idLocalNuevo ?: 0, $acceso['id_empresa']]);
             $zonaDestino = $chk->fetchColumn();
             $d1 = $zonaDestino !== false ? fechaAccesoEnUtc($desde, $zonaDestino) : null;
@@ -122,7 +122,7 @@ $locales = [];
 if ($acceso) {
     try {
         $st = getOpenDoorsPDO()->prepare('SELECT idLocal AS id_local, nombreLocal AS nombre_local, zonaHoraria
-            FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal');
+            FROM v_od_locales WHERE idEmpresa = ? AND visible = 1 ORDER BY nombreLocal');
         $st->execute([$acceso['id_empresa']]);
         $locales = $st->fetchAll();
     } catch (PDOException $e) {

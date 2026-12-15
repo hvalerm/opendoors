@@ -28,13 +28,14 @@ if (!$mysql) {
     $pdo->sqliteCreateCollation('utf8mb4_unicode_ci', 'strcasecmp');
     $pdo->sqliteCreateFunction('CONCAT', static fn(...$valores): string => implode('', $valores));
 }
-$pdo->exec('CREATE TEMPORARY TABLE v_od_locales (idLocal INTEGER, idEmpresa INTEGER, nombreLocal VARCHAR(255), direccionLocal VARCHAR(255), zonaHoraria VARCHAR(255))');
+$pdo->exec('CREATE TEMPORARY TABLE v_od_locales (idLocal INTEGER, idEmpresa INTEGER, nombreLocal VARCHAR(255), direccionLocal VARCHAR(255), zonaHoraria VARCHAR(255), visible INTEGER)');
 $pdo->exec('CREATE TEMPORARY TABLE v_od_accesos (idAcceso INTEGER, idLocal INTEGER, idEmpresa INTEGER,
     activoDesde DATETIME, activoHasta DATETIME, ejecutado INTEGER, habilitado INTEGER, visible INTEGER)');
 $pdo->exec("INSERT INTO v_od_locales VALUES
-    (1, 1, 'Lócal principal', 'Calle 100%', 'America/Los_Angeles'),
-    (2, 1, 'Otro local', 'Direccion', 'UTC'),
-    (3, 2, 'Local ajeno', 'Direccion', 'UTC')");
+    (1, 1, 'Lócal principal', 'Calle 100%', 'America/Los_Angeles', 1),
+    (2, 1, 'Otro local', 'Direccion', 'UTC', 1),
+    (3, 2, 'Local ajeno', 'Direccion', 'UTC', 1),
+    (4, 1, 'Local no visible', 'Direccion', 'UTC', 0)");
 $insertar = $pdo->prepare('INSERT INTO v_od_accesos VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
 for ($id = 1; $id <= 57; $id++) {
     $insertar->execute([$id, $id % 2 ? 1 : 2, 1, '2026-01-02 02:00:00',
@@ -42,6 +43,7 @@ for ($id = 1; $id <= 57; $id++) {
 }
 $insertar->execute([100, 3, 2, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 1]);
 $insertar->execute([101, 1, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 0]);
+$insertar->execute([102, 4, 1, '2026-01-02 02:00:00', '2026-01-03 02:00:00', 0, 1, 1]);
 
 $consultar = static function (array $parametros, bool $direccion = true) use ($pdo): array {
     return consultarListadoAccesos($pdo, 1, 'Empresa Uno', parametrosListadoAccesos($parametros), $direccion);
@@ -57,6 +59,8 @@ comprobarPaginacion($segunda['pagina'] === 2 && count($segunda['accesos']) === 2
     'La segunda página debe continuar sin duplicados.');
 comprobarPaginacion($ultima['pagina'] === 3 && count($ultima['accesos']) === 7,
     'Una página fuera de rango debe volver a la última disponible.');
+comprobarPaginacion(!in_array(102, array_column($consultar([])['accesos'], 'id_acceso'), true),
+    'No se deben listar accesos asociados a lugares no visibles en OpenDoors.');
 
 $busqueda = $consultar(['f_id' => '1']);
 comprobarPaginacion($busqueda['total'] === 15 && end($busqueda['accesos'])['id_acceso'] === 1,

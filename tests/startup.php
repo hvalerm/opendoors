@@ -267,7 +267,7 @@ recFin();
         (3, 'Otro & <modulo>')");
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (1, 1, 1), (1, 2, 1)');
     $pdo->exec('CREATE TABLE locales (idLocal INTEGER PRIMARY KEY, idEmpresa INTEGER,
-        nombreLocal TEXT, direccionLocal TEXT, latitud TEXT, longitud TEXT, eliminado INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
+        nombreLocal TEXT, direccionLocal TEXT, latitud TEXT, longitud TEXT, visible INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
         accionar INTEGER DEFAULT 0, zonaHoraria TEXT NOT NULL DEFAULT "America/Guayaquil",
         aperturaId TEXT, aperturaEstado TEXT, aperturaVenceEn TEXT,
         aperturaIdAcceso INTEGER UNIQUE REFERENCES accesos(idAcceso))');
@@ -278,8 +278,8 @@ recFin();
     $pdo->exec('CREATE TABLE accesos (idAcceso INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, idLocal INTEGER, idEmpresa INTEGER,
         activoDesde TEXT, activoHasta TEXT, ejecutado INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
         visible INTEGER NOT NULL DEFAULT 1)');
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
-        VALUES (1, 1, 'Local de prueba', 'Direccion de prueba')");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (1, 1, 'Local de prueba', 'Direccion de prueba', 1)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
         VALUES ('TokenPrueba', 1, 1, '2000-01-01 00:00:00', '2099-12-31 23:59:59')");
 
@@ -448,7 +448,8 @@ recFin();
         && $respuestaSimultanea['location'] === '/instalacion/entrada?token=TokenSegundo'
         && $request([], 'ApiSystem/ordenDeApertura_porLinkAcceso', post: ['token' => 'TokenSegundo'])['status'] === 409,
         'Un clic simultaneo debe devolver al huesped al enlace y conservar el rechazo de la API.');
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal) VALUES (9, 1, 'Otro local', 'Direccion')");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (9, 1, 'Otro local', 'Direccion', 1)");
     $pdo->exec("INSERT INTO microcontroladores (idMicrocontrolador, idLocal, idEmpresa, ultimaConsulta, habilitado)
         VALUES (12, 9, 1, datetime('now'), 1)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
@@ -817,8 +818,8 @@ recFin();
         'No establece una sesion segura para el nuevo anfitrion.');
 
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (3, 1, 1)');
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
-        VALUES (3, 3, 'Local del anfitrion', 'Direccion del anfitrion')");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (3, 3, 'Local del anfitrion', 'Direccion del anfitrion', 1)");
     $pdo->exec("INSERT INTO microcontroladores (idMicrocontrolador, idLocal, idEmpresa, ultimaConsulta, habilitado)
         VALUES (200, 3, 3, datetime('now'), 1)");
     $insertarVigencia = $pdo->prepare('INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
@@ -921,11 +922,11 @@ recFin();
     comprobarStartup($request([], 'ModoOrquestista/OpenDoors/Dashboard/resumen')['status'] === 200,
         'La licencia debe permanecer vigente durante todo el día de vencimiento.');
     $pdo->exec("UPDATE empresas_modulos SET licenciaExpira = '2099-12-31 00:00:00' WHERE idEmpresa = 3 AND idModulo = 1");
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, eliminado) VALUES
-        (701, 3, 'Casa <nueva>', 'Calle & 10', 0),
-        (702, 3, 'Local anterior', 'Calle anterior', 1),
-        (703, 3, 'Local eliminado sin accesos', 'Calle oculta', 1),
-        (704, 1, 'Local otra empresa', 'Calle privada', 0)");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible) VALUES
+        (701, 3, 'Casa <nueva>', 'Calle & 10', 1),
+        (702, 3, 'Local anterior', 'Calle anterior', 0),
+        (703, 3, 'Local no visible sin accesos', 'Calle oculta', 0),
+        (704, 1, 'Local otra empresa', 'Calle privada', 1)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
         VALUES ('FiltroHistorico', 702, 3, '2000-01-01 00:00:00', '2099-12-31 23:59:59')");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, visible)
@@ -954,10 +955,10 @@ recFin();
                 && str_contains($respuesta['body'], 'role="listbox"')
                 && substr_count($respuesta['body'], '>Local del anfitrion - Direccion del anfitrion</li>') === 1
                 && str_contains($respuesta['body'], '>Casa &lt;nueva&gt; - Calle &amp; 10</li>')
-                && str_contains($respuesta['body'], '>Local anterior - Calle anterior</li>')
+                && !str_contains($respuesta['body'], '>Local anterior - Calle anterior</li>')
                 && str_contains($respuesta['body'], 'id="op-local-todos"')
                 && str_contains($respuesta['body'], 'data-busqueda="Local del anfitrion - Direccion del anfitrion"')
-                && !str_contains($respuesta['body'], 'Local eliminado sin accesos')
+                && !str_contains($respuesta['body'], 'Local no visible sin accesos')
                 && !str_contains($respuesta['body'], 'Local otra empresa'),
                 'El combo debe cargar locales de la empresa con direccion, sin duplicados y escapados.');
         }
@@ -996,8 +997,8 @@ recFin();
     $response = $request([], $vistaDispositivos);
     comprobarStartup(str_contains($response['body'], 'Tu empresa no tiene dispositivos de apertura registrados.'),
         'No informa cuando la empresa no tiene dispositivos.');
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
-        VALUES (4, 3, 'Local <especial>', 'Direccion')");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (4, 3, 'Local <especial>', 'Direccion', 1)");
     $pdo->exec("INSERT INTO microcontroladores VALUES
         (101, 3, 3, datetime('now'), '2025-01-02 03:04:05', 1, 27, 2),
         (102, 4, 3, NULL, NULL, 0, 0, 0),
@@ -1031,8 +1032,8 @@ recFin();
     $microAnterior = $pdo->query('SELECT ultimaConsulta, cantidadAperturasExitosas, cantidadAperturasFallidas
         FROM microcontroladores WHERE idMicrocontrolador = 101')->fetch(PDO::FETCH_ASSOC);
     $pdo->exec("UPDATE locales SET habilitado = 0, accionar = 1 WHERE idLocal = 3");
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
-        VALUES (300, 3, 'Local sin dispositivo', 'Direccion')");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (300, 3, 'Local sin dispositivo', 'Direccion', 1)");
     $pdo->exec("UPDATE microcontroladores SET ultimaConsulta = datetime('now'),
         cantidadAperturasExitosas = 31, cantidadAperturasFallidas = 7 WHERE idMicrocontrolador = 101");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, ejecutado, habilitado) VALUES
@@ -1041,8 +1042,8 @@ recFin();
         ('DashboardUsado', 3, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 1, 1),
         ('DashboardRevocado', 3, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 0, 0),
         ('DashboardAjeno', 1, 1, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 0, 1)");
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, eliminado)
-        VALUES (301, 3, 'Local oculto dashboard', 'Direccion', 1)");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (301, 3, 'Local no visible dashboard', 'Direccion', 0)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta, ejecutado, habilitado, visible) VALUES
         ('DashboardOcultoVigente', 301, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'), 0, 1, 0),
         ('DashboardOcultoFuturo', 301, 3, datetime('now', '+2 hours'), datetime('now', '+3 hours'), 0, 1, 0),
@@ -1327,23 +1328,25 @@ PHP);
         && str_contains($lista['body'], '<dt>Dirección</dt><dd>Direccion del anfitrion</dd>')
         && str_contains($lista['body'], '<dt>Zona horaria</dt><dd>America/Guayaquil</dd>')
         && str_contains($lista['body'], '<dt>Empresa</dt><dd>' . $empresaConfig . '</dd>')
-        && str_contains($lista['body'], '<dt>Eliminado</dt><dd>No</dd>')
+        && str_contains($lista['body'], '<dt>Visible en OpenDoors</dt><dd>Sí</dd>')
         && str_contains($lista['body'], '<h2>Local &lt;especial&gt;</h2>')
         && !str_contains($lista['body'], 'Local de prueba'),
         'El listado no presenta los datos esperados o incluye locales de otra empresa.');
     $idConfig = ['id' => '3', 'embed' => '1'];
     $formConfig = $request($idConfig, $editarConfig);
+    $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)
+        VALUES ('LocalNoVisible', 3, 3, datetime('now', '-1 hour'), datetime('now', '+1 hour'))");
     comprobarStartup($formConfig['status'] === 200
         && str_contains($formConfig['body'], 'name="nombreLocal" value="Local del anfitrion"')
         && str_contains($formConfig['body'], 'name="direccionLocal" value="Direccion del anfitrion"')
         && str_contains($formConfig['body'], '<option value="America/Guayaquil" selected>')
         && str_contains($formConfig['body'], 'id="nombreEmpresa" value="' . $empresaConfig . '" readonly')
-        && str_contains($formConfig['body'], '<option value="0" selected>No</option>')
+        && str_contains($formConfig['body'], '<option value="1" selected>Sí</option>')
         && str_contains($formConfig['body'], 'href="locales.php?embed=1">← Volver a Lugares</a>'),
         'El formulario no precarga el local seleccionado o pierde la navegación embebida.');
     $cambiosConfig = [
         'csrf' => $csrf($formConfig), 'nombreLocal' => 'Casa & Mar', 'direccionLocal' => 'Calle 123',
-        'zonaHoraria' => 'America/Lima', 'eliminado' => '1',
+        'zonaHoraria' => 'America/Lima', 'visible' => '0',
     ];
     comprobarStartup($request(['id' => '1'], $editarConfig)['status'] === 404
         && $request(['id' => '1'], $editarConfig, post: $cambiosConfig)['status'] === 404
@@ -1365,18 +1368,25 @@ PHP);
         && $lista['status'] === 200
         && str_contains($lista['body'], '<p class="aviso" role="status">Cambios guardados.</p>')
         && !str_contains($request(['embed' => '1'], $listaConfig)['body'], 'Cambios guardados.')
-        && str_contains($lista['body'], 'class="tarjeta eliminado" href="configuracionLocal.php?id=3&amp;embed=1"')
+        && str_contains($lista['body'], 'class="tarjeta no-visible" href="configuracionLocal.php?id=3&amp;embed=1"')
         && str_contains($lista['body'], '<h2>Casa &amp; Mar</h2>')
         && str_contains($lista['body'], '<dt>Dirección</dt><dd>Calle 123</dd>')
         && str_contains($lista['body'], '<dt>Zona horaria</dt><dd>America/Lima</dd>')
-        && str_contains($lista['body'], '<dt>Eliminado</dt><dd>Sí</dd>')
-        && str_contains($editadoConfig['body'], '<option value="1" selected>Sí</option>'),
+        && str_contains($lista['body'], '<dt>Visible en OpenDoors</dt><dd>No</dd>')
+        && str_contains($editadoConfig['body'], '<option value="0" selected>No</option>'),
         'El guardado no vuelve al listado embebido o no refleja los cambios con una confirmación única.');
     $panelLocales = $request(['seccion' => 'empresa-3/puertas-prueba/configuracion/locales'], $panel);
     comprobarStartup($leerLocalesMenu($lista) === [['id' => 4, 'nombre' => 'Local <especial>']]
         && str_contains($panelLocales['body'], 'data-lista-modulo="empresa-3/puertas-prueba/locales"')
         && !str_contains($panelLocales['body'], 'seccion=empresa-3/puertas-prueba/locales/local-3'),
-        'El local eliminado no debe aparecer en el menú lateral ni en su actualización embebida.');
+        'El local no visible no debe aparecer en el menú lateral ni en su actualización embebida.');
+    $idAccesoLocalNoVisible = (int) $pdo->query("SELECT idAcceso FROM accesos WHERE token = 'LocalNoVisible'")->fetchColumn();
+    $fichaAccesoNoVisible = $request(['id' => (string) $idAccesoLocalNoVisible],
+        'ModoOrquestista/OpenDoors/Accesos/vetanaDelAcceso');
+    comprobarStartup($request([], 'ApiSystem/ordenDeApertura_porLinkAcceso', post: ['token' => 'LocalNoVisible'])['status'] === 404
+        && str_contains($fichaAccesoNoVisible['body'], 'Acceso no encontrado'),
+        'Un acceso asociado a un local no visible no debe poder usarse ni administrarse desde OpenDoors.');
+    $pdo->exec("DELETE FROM accesos WHERE token = 'LocalNoVisible'");
     comprobarStartup(preg_match('~data-lista-id="opendoors-lugares-3" data-lista-icono="([^"]+)"~', $panelLocales['body'], $iconoLista) === 1
         && preg_match('~href="\\?seccion=empresa-3/puertas-prueba/locales/local-4"[^>]*><svg class="ico"[^>]*><path d="([^"]+)"/></svg><span class="label">Local &lt;especial&gt;</span>~',
             $panelLocales['body'], $iconoLocal) === 1
@@ -1384,12 +1394,12 @@ PHP);
         'Los locales y la actualización dinámica deben usar el mismo icono de ubicación.');
     $restauradoConfig = $request(['id' => '3'], $editarConfig, post: [
         'csrf' => $csrf($editadoConfig), 'nombreLocal' => 'Local del anfitrion',
-        'direccionLocal' => 'Direccion del anfitrion', 'zonaHoraria' => 'America/Guayaquil', 'eliminado' => '0',
+        'direccionLocal' => 'Direccion del anfitrion', 'zonaHoraria' => 'America/Guayaquil', 'visible' => '1',
     ]);
     comprobarStartup($restauradoConfig['status'] === 303
         && $restauradoConfig['location'] === 'locales.php'
-        && (int) $pdo->query('SELECT eliminado FROM locales WHERE idLocal = 3')->fetchColumn() === 0,
-        'No permite restaurar el local o no vuelve al listado independiente.');
+        && (int) $pdo->query('SELECT visible FROM locales WHERE idLocal = 3')->fetchColumn() === 1,
+        'No permite volver a mostrar el local o no vuelve al listado independiente.');
     comprobarStartup($leerLocalesMenu($request(['embed' => '1'], $listaConfig)) === [
         ['id' => 4, 'nombre' => 'Local <especial>'], ['id' => 3, 'nombre' => 'Local del anfitrion'],
     ], 'El local restaurado debe volver a incluirse en la actualización del menú lateral.');
@@ -1436,8 +1446,8 @@ PHP);
     $response = $request(['seccion' => 'empresa-3/puertas-prueba/configuracion/restaurar-informacion'], $panel);
     comprobarStartup(str_contains($response['body'], 'src="Configuracion/OpenDoors/RestaurarInformacion.php?empresa=3&amp;embed=1"'),
         'Configuración de OpenDoors no abre Restaurar información.');
-    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, eliminado)
-        VALUES (5, 3, 'Local eliminado de prueba', 'Direccion', 1)");
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
+        VALUES (5, 3, 'Local no visible de prueba', 'Direccion', 0)");
     $pdo->exec('DELETE FROM microcontroladores WHERE idMicrocontrolador IN (101, 102, 103)');
     $pdo->exec("INSERT INTO microcontroladores VALUES
         (201, 3, 3, NULL, '2020-01-01 00:00:00', 1, 7, 3),
@@ -1455,12 +1465,12 @@ PHP);
         VALUES ('RestDeshabilitado', 3, 3, '2000-01-01 00:00:00', '2000-02-01 00:00:00', 0, 0)");
     $formInfo = $request($embedInfo, $restaurarInfo);
     comprobarStartup($formInfo['status'] === 200
-        && str_contains($formInfo['body'], '<option value="todos" selected>Todos los lugares no eliminados</option>')
+        && str_contains($formInfo['body'], '<option value="todos" selected>Todos los lugares visibles en OpenDoors</option>')
         && !str_contains($formInfo['body'], 'Selecciona un local o todos')
         && str_contains($formInfo['body'], '<option value="3">Local del anfitrion</option>')
         && str_contains($formInfo['body'], '<label for="seleccionarTodos"><strong>Seleccionar todos los datos</strong></label>')
         && str_contains($formInfo['body'], 'Se deshabilitarán los accesos vencidos o ya usados.</p>')
-        && !str_contains($formInfo['body'], 'Local eliminado de prueba') && !str_contains($formInfo['body'], 'Local de prueba'),
+        && !str_contains($formInfo['body'], 'Local no visible de prueba') && !str_contains($formInfo['body'], 'Local de prueba'),
         'Restaurar información no selecciona todos por defecto o muestra opciones de locales incorrectas.');
     $postInfo = ['csrf' => $csrf($formInfo), 'alcance' => '3', 'campos' => ['cantidadAperturasExitosas']];
     foreach ([['alcance' => '5'], ['alcance' => '1'], ['campos' => []], ['campos' => ['cantidadAperturasExitosas', 'ultimaConsulta']]] as $invalido) {

@@ -4,7 +4,7 @@ return static function (array $modulo, string $nombreWeb): array {
     $idEmpresa = (int) ($modulo['idEmpresa'] ?? $_SESSION['empresa_id']);
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT idLocal, nombreLocal FROM v_od_locales
-         WHERE idEmpresa = ? AND eliminado = 0 ORDER BY nombreLocal, idLocal'
+         WHERE idEmpresa = ? AND visible = 1 ORDER BY nombreLocal, idLocal'
     );
     $stmt->execute([$idEmpresa]);
     $iconoLocal = 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z';

@@ -11,7 +11,7 @@ function empresaConfiguracionLocales(): ?int
 
 function datosLocalesConfiguracion(PDO $pdo, int $idEmpresa, ?int $idLocal = null): array
 {
-    $sql = 'SELECT l.idLocal, l.nombreLocal, l.direccionLocal, l.latitud, l.longitud, l.zonaHoraria, l.eliminado
+    $sql = 'SELECT l.idLocal, l.nombreLocal, l.direccionLocal, l.latitud, l.longitud, l.zonaHoraria, l.visible
             FROM v_od_locales l
             WHERE l.idEmpresa = ?';
     if ($idLocal !== null) {

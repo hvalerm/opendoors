@@ -28,9 +28,7 @@ try {
     $stmt = getOpenDoorsPDO()->prepare(
         'SELECT l.idLocal, l.nombreLocal, l.direccionLocal
          FROM v_od_locales l
-         WHERE l.idEmpresa = ? AND (l.eliminado = 0 OR EXISTS (
-             SELECT 1 FROM v_od_accesos a WHERE a.idLocal = l.idLocal AND a.idEmpresa = l.idEmpresa AND a.visible = 1
-         ))
+         WHERE l.idEmpresa = ? AND l.visible = 1
          ORDER BY l.nombreLocal, l.direccionLocal, l.idLocal'
     );
     $stmt->execute([(int) $empresaOpenDoors['id_empresa']]);

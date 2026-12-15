@@ -29,7 +29,7 @@ function cargarDispositivosDashboard(PDO $pdo, int $idEmpresa): array
                 TIMESTAMPDIFF(SECOND, m.ultimaConsulta, UTC_TIMESTAMP()) AS seg
          FROM v_od_microcontroladores m
          INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
-         WHERE m.idEmpresa = ? ORDER BY m.cantidadAperturasExitosas DESC, l.nombreLocal'
+         WHERE m.idEmpresa = ? AND l.visible = 1 ORDER BY m.cantidadAperturasExitosas DESC, l.nombreLocal'
     );
     $q->execute([$idEmpresa]);
     $dispositivos = $q->fetchAll();
@@ -93,7 +93,7 @@ try {
 
     // Locales
     $q = $pdo->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(habilitado = 1), 0) AS ok, COALESCE(SUM(accionar = 1), 0) AS pend
-                        FROM v_od_locales WHERE idEmpresa = ? AND eliminado = 0');
+                        FROM v_od_locales WHERE idEmpresa = ? AND visible = 1');
     $q->execute([$idEmpresa]);
     $r = $q->fetch();
     $k['locales'] = (int) $r['total'];
@@ -102,11 +102,13 @@ try {
 
     // Accesos por situación
     $q = $pdo->prepare(
-        'SELECT COALESCE(SUM(habilitado = 1 AND ejecutado = 0 AND ? BETWEEN activoDesde AND activoHasta), 0) AS vigentes,
-                COALESCE(SUM(habilitado = 1 AND ejecutado = 0 AND activoDesde > ?), 0) AS proximos,
-                COALESCE(SUM(ejecutado = 1), 0) AS usados,
-                COALESCE(SUM(habilitado = 0 AND ejecutado = 0), 0) AS revocados
-         FROM v_od_accesos WHERE idEmpresa = ? AND visible = 1'
+        'SELECT COALESCE(SUM(a.habilitado = 1 AND a.ejecutado = 0 AND ? BETWEEN a.activoDesde AND a.activoHasta), 0) AS vigentes,
+                COALESCE(SUM(a.habilitado = 1 AND a.ejecutado = 0 AND a.activoDesde > ?), 0) AS proximos,
+                COALESCE(SUM(a.ejecutado = 1), 0) AS usados,
+                COALESCE(SUM(a.habilitado = 0 AND a.ejecutado = 0), 0) AS revocados
+         FROM v_od_accesos a
+         INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
+         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1'
     );
     $q->execute([$ahora, $ahora, $idEmpresa]);
     $r = $q->fetch();
@@ -119,7 +121,8 @@ try {
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria, (a.activoDesde > ?) AS futuro
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta >= ?
+         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+           AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta >= ?
          ORDER BY a.activoDesde LIMIT 5'
     );
     $q->execute([$ahora, $idEmpresa, $ahora]);
@@ -129,7 +132,8 @@ try {
     $q = $pdo->prepare(
         'SELECT COUNT(*) FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?'
+         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+           AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?'
     );
     $q->execute([$idEmpresa, $ahora]);
     $k['no_usados'] = (int) $q->fetchColumn();
@@ -137,7 +141,8 @@ try {
         'SELECT l.nombreLocal AS nombre_local, a.activoDesde AS activo_desde, a.activoHasta AS activo_hasta, l.zonaHoraria
          FROM v_od_accesos a
          INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
-         WHERE a.idEmpresa = ? AND a.visible = 1 AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?
+         WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1
+           AND a.habilitado = 1 AND a.ejecutado = 0 AND a.activoHasta < ?
          ORDER BY a.activoHasta DESC LIMIT 5'
     );
     $q->execute([$idEmpresa, $ahora]);
@@ -160,7 +165,7 @@ try {
     // Locales habilitados sin dispositivo
     $q = $pdo->prepare(
         'SELECT l.nombreLocal AS nombre_local FROM v_od_locales l
-         WHERE l.idEmpresa = ? AND l.eliminado = 0 AND l.habilitado = 1
+         WHERE l.idEmpresa = ? AND l.visible = 1 AND l.habilitado = 1
            AND NOT EXISTS (SELECT 1 FROM v_od_microcontroladores m WHERE m.idLocal = l.idLocal AND m.idEmpresa = l.idEmpresa)'
     );
     $q->execute([$idEmpresa]);

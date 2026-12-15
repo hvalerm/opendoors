@@ -49,7 +49,7 @@ session_write_close();
             <p class="intro">Selecciona un local para editar su configuración.</p>
             <div class="tarjetas">
                 <?php foreach ($locales as $local): ?>
-                    <a class="tarjeta<?= $local['eliminado'] ? ' eliminado' : '' ?>" href="<?= $h(urlEmpresaOpenDoors('configuracionLocal.php?id=' . (int) $local['idLocal'] . ($embed ? '&embed=1' : ''), $idEmpresa)) ?>">
+                    <a class="tarjeta<?= !$local['visible'] ? ' no-visible' : '' ?>" href="<?= $h(urlEmpresaOpenDoors('configuracionLocal.php?id=' . (int) $local['idLocal'] . ($embed ? '&embed=1' : ''), $idEmpresa)) ?>">
                         <h2><?= $h($local['nombreLocal']) ?></h2>
                         <dl>
                             <div><dt>Dirección</dt><dd><?= $h($local['direccionLocal']) ?></dd></div>
@@ -57,7 +57,7 @@ session_write_close();
                             <div><dt>Longitud</dt><dd><?= $h($local['longitud'] ?? 'No indicado') ?></dd></div>
                             <div><dt>Zona horaria</dt><dd><?= $h($local['zonaHoraria']) ?></dd></div>
                             <div><dt>Empresa</dt><dd><?= $h($local['nombreEmpresa']) ?></dd></div>
-                            <div><dt>Eliminado</dt><dd><?= $local['eliminado'] ? 'Sí' : 'No' ?></dd></div>
+                            <div><dt>Visible en OpenDoors</dt><dd><?= $local['visible'] ? 'Sí' : 'No' ?></dd></div>
                         </dl>
                         <span class="cta">Configurar local →</span>
                     </a>
@@ -69,7 +69,7 @@ session_write_close();
         <?php
         $localesMenu = [];
         foreach ($locales as $local) {
-            if (!$local['eliminado']) {
+            if ($local['visible']) {
                 $localesMenu[] = ['id' => (int) $local['idLocal'], 'nombre' => $local['nombreLocal']];
             }
         }

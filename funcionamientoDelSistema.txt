@@ -83,6 +83,11 @@ contrato del menu. No fijar nombres de bases en el codigo.
   al panel; menuLateral.js actualiza la lista de lugares.
   En Configuracion, el listado y la ficha de cada lugar muestran latitud y
   longitud de solo lectura; cada coordenada nula se muestra como No indicado.
+  La configuracion permite marcar un lugar como visible o no en OpenDoors.
+  Solo los lugares visibles se incluyen en el menu y en las operaciones del
+  modulo; los no visibles permanecen en Configuracion para poder mostrarlos
+  nuevamente. La columna de base de datos es locales.visible (1 visible, 0
+  no visible), no un indicador de eliminacion logica.
 - GESTALO (Gestion de Alojamiento): tiene menu y conexion propios preparados,
   pero no tiene paginas de negocio funcionales en el repositorio actual.
 
@@ -201,6 +206,8 @@ migrarEmpresas.sql o migrarEmpresas_prod.sql y migrarOpenDoors.sql; adaptar
 destinos y referencias entre bases a las variables del entorno. Esos archivos
 pueden no estar en este repositorio. No asumir que una migracion fue aplicada
 ni modificar una base activa o permisos durante el desarrollo sin autorizacion.
+El archivo de referencia de la estructura de produccion de OpenDoors es
+C:\Users\hecto\OneDrive\Desktop\Proyecto Completo OpenDoors_V2\Estructura de base de datos\DB - OpenDoors_V2\DB - OpenDoors_V2\NuevasBD\Produccion\opendoors_prod.sql.
 
 7. APERTURAS Y DISPOSITIVOS OPENDOORS
 

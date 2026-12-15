@@ -30,7 +30,7 @@ try {
                 TIMESTAMPDIFF(SECOND, m.ultimaConsulta, UTC_TIMESTAMP()) AS segundos_sin_consulta
          FROM v_od_microcontroladores m
          INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
-         WHERE m.idEmpresa = ?
+         WHERE m.idEmpresa = ? AND l.visible = 1
          ORDER BY m.idMicrocontrolador'
     );
     $stmt->execute([$empresaOpenDoors['nombre_empresa'], $idEmpresa]);

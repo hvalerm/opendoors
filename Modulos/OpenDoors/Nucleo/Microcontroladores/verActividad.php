@@ -17,7 +17,7 @@ try {
                 m.cantidadAperturasExitosas, m.cantidadAperturasFallidas
          FROM v_od_microcontroladores m
          INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
-         WHERE m.idEmpresa = ?
+         WHERE m.idEmpresa = ? AND l.visible = 1
          ORDER BY m.idMicrocontrolador'
     );
     $stmt->execute([(int) $empresaOpenDoors['id_empresa']]);

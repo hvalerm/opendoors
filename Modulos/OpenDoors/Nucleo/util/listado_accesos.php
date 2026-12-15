@@ -121,7 +121,7 @@ function consultarListadoAccesos(PDO $pdo, int $idEmpresa, string $nombreEmpresa
     $ahora = ahoraVigenciaAccesos();
     $union = ' FROM v_od_accesos a INNER JOIN v_od_locales l
         ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa';
-    $condiciones = ['a.idEmpresa = ?', 'a.visible = 1'];
+    $condiciones = ['a.idEmpresa = ?', 'a.visible = 1', 'l.visible = 1'];
     $valores = [$idEmpresa];
     $textoUnicode = static fn(string $expresion): string => $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
         ? $expresion : "CONVERT($expresion USING utf8mb4)";
@@ -154,7 +154,7 @@ function consultarListadoAccesos(PDO $pdo, int $idEmpresa, string $nombreEmpresa
         $valores[] = $filtros['f_enrango'] === 'Sí' ? 1 : 0;
     }
     if ($filtros['f_desde'] !== '' || $filtros['f_hasta'] !== '') {
-        $consultaZonas = $pdo->prepare('SELECT DISTINCT l.zonaHoraria' . $union . ' WHERE a.idEmpresa = ? AND a.visible = 1');
+        $consultaZonas = $pdo->prepare('SELECT DISTINCT l.zonaHoraria' . $union . ' WHERE a.idEmpresa = ? AND a.visible = 1 AND l.visible = 1');
         $consultaZonas->execute([$idEmpresa]);
         $zonas = $consultaZonas->fetchAll(PDO::FETCH_COLUMN);
         foreach (['f_desde' => ['a.activoDesde', true], 'f_hasta' => ['a.activoHasta', false]] as $clave => [$columna, $desde]) {

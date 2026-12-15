@@ -255,7 +255,7 @@ try {
         $app->exec("SET time_zone = '+00:00'");
         $app->exec('UPDATE v_od_microcontroladores SET cantidadAperturasFallidas=0
             WHERE idEmpresa=1 AND idLocal IN
-            (SELECT idLocal FROM v_od_locales WHERE idEmpresa=1 AND eliminado=0)');
+            (SELECT idLocal FROM v_od_locales WHERE idEmpresa=1 AND visible=1)');
         verificarLicencia((int) $app->query('SELECT COUNT(*) AS total FROM v_od_accesos a
             INNER JOIN v_od_locales l ON l.idLocal=a.idLocal AND l.idEmpresa=a.idEmpresa
             LEFT JOIN v_od_locales pendiente ON pendiente.aperturaIdAcceso=a.idAcceso

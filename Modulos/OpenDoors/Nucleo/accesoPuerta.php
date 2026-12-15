@@ -37,7 +37,7 @@ if (is_string($token) && preg_match('/^[A-Za-z0-9]{1,250}$/', $token)) {
              INNER JOIN v_od_locales l ON l.idLocal = a.idLocal AND l.idEmpresa = a.idEmpresa
              LEFT JOIN v_od_locales pendiente ON pendiente.aperturaIdAcceso = a.idAcceso
                  AND pendiente.idEmpresa = a.idEmpresa AND pendiente.aperturaEstado = \'pendiente\'
-             WHERE a.token = ? AND l.eliminado = 0'
+             WHERE a.token = ? AND l.visible = 1'
         );
         $stmt->execute([$token]);
         $acceso = $stmt->fetch();

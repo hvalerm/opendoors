@@ -57,7 +57,7 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
             'SELECT m.idLocal AS id_local, m.idEmpresa AS id_empresa, m.habilitado, l.accionar
              FROM v_od_microcontroladores m
              INNER JOIN v_od_locales l ON l.idLocal = m.idLocal AND l.idEmpresa = m.idEmpresa
-             WHERE m.idMicrocontrolador = ? AND l.eliminado = 0'
+             WHERE m.idMicrocontrolador = ? AND l.visible = 1'
         );
         $stmt->execute([$idMicrocontrolador]);
         $micro = $stmt->fetch();
@@ -71,7 +71,7 @@ function atenderDispositivo(OperacionDispositivo $operacion): void
             AND idLocal = ? AND idEmpresa = ? FOR UPDATE');
         $stmt->execute([$idMicrocontrolador, $micro['id_local'], $micro['id_empresa']]);
         $habilitado = $stmt->fetchColumn();
-        if (!$local || $local['eliminado'] || $habilitado === false) {
+        if (!$local || !$local['visible'] || $habilitado === false) {
             $pdo->rollBack();
             responderDispositivo(404, false, 'Unidad de control no encontrada.');
         }

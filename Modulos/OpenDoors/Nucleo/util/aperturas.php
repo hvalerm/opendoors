@@ -21,7 +21,7 @@ function bloquearLocalApertura(PDO $pdo, int $idLocal, int $idEmpresa): ?array
         throw new LogicException('El seguimiento de aperturas requiere una transaccion.');
     }
     validarLicenciaOpenDoors($pdo, $idEmpresa);
-    $stmt = $pdo->prepare('SELECT idLocal, idEmpresa, accionar, eliminado, habilitado,
+    $stmt = $pdo->prepare('SELECT idLocal, idEmpresa, accionar, visible, habilitado,
         aperturaId, aperturaEstado, aperturaVenceEn, aperturaIdAcceso FROM v_od_locales
         WHERE idLocal = ? AND idEmpresa = ? FOR UPDATE');
     $stmt->execute([$idLocal, $idEmpresa]);
@@ -108,7 +108,7 @@ function reconciliarAperturaPendiente(PDO $pdo, int $idLocal, int $idEmpresa, ?i
 function emitirSolicitudApertura(PDO $pdo, int $idLocal, int $idEmpresa, ?int $idAcceso = null): string
 {
     $local = bloquearLocalApertura($pdo, $idLocal, $idEmpresa);
-    if (!$local || $local['eliminado']) {
+    if (!$local || !$local['visible']) {
         throw new DomainException('El local ya no esta disponible.');
     }
     $ahora = ahoraAperturas($pdo);
