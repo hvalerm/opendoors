@@ -267,7 +267,7 @@ recFin();
         (3, 'Otro & <modulo>')");
     $pdo->exec('INSERT INTO empresas_modulos (idEmpresa, idModulo, habilitado) VALUES (1, 1, 1), (1, 2, 1)');
     $pdo->exec('CREATE TABLE locales (idLocal INTEGER PRIMARY KEY, idEmpresa INTEGER,
-        nombreLocal TEXT, direccionLocal TEXT, latitud TEXT, longitud TEXT, visible INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
+        nombreLocal TEXT, direccionLocal TEXT, latitud TEXT, longitud TEXT, visible INTEGER DEFAULT 1, habilitado INTEGER DEFAULT 1,
         accionar INTEGER DEFAULT 0, zonaHoraria TEXT NOT NULL DEFAULT "America/Guayaquil",
         aperturaId TEXT, aperturaEstado TEXT, aperturaVenceEn TEXT,
         aperturaIdAcceso INTEGER UNIQUE REFERENCES accesos(idAcceso))');
@@ -278,6 +278,11 @@ recFin();
     $pdo->exec('CREATE TABLE accesos (idAcceso INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, idLocal INTEGER, idEmpresa INTEGER,
         activoDesde TEXT, activoHasta TEXT, ejecutado INTEGER DEFAULT 0, habilitado INTEGER DEFAULT 1,
         visible INTEGER NOT NULL DEFAULT 1)');
+    $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal)
+        VALUES (999, 1, 'Local por defecto', 'Direccion')");
+    comprobarStartup((int) $pdo->query('SELECT visible FROM locales WHERE idLocal = 999')->fetchColumn() === 1,
+        'Un local nuevo debe ser visible por defecto.');
+    $pdo->exec('DELETE FROM locales WHERE idLocal = 999');
     $pdo->exec("INSERT INTO locales (idLocal, idEmpresa, nombreLocal, direccionLocal, visible)
         VALUES (1, 1, 'Local de prueba', 'Direccion de prueba', 1)");
     $pdo->exec("INSERT INTO accesos (token, idLocal, idEmpresa, activoDesde, activoHasta)

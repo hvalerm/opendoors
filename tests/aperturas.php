@@ -32,7 +32,7 @@ try {
     $creada = true;
     $admin->exec("USE `$base`");
     $admin->exec('CREATE TABLE locales (idLocal int PRIMARY KEY, idEmpresa int NOT NULL,
-        accionar boolean NOT NULL DEFAULT 0, visible boolean NOT NULL DEFAULT 0,
+        accionar boolean NOT NULL DEFAULT 0, visible boolean NOT NULL DEFAULT 1,
         habilitado boolean NOT NULL DEFAULT 1, UNIQUE KEY (idLocal, idEmpresa)) ENGINE=InnoDB');
     $admin->exec('CREATE TABLE accesos (idAcceso int PRIMARY KEY, idEmpresa int NOT NULL,
         idLocal int NOT NULL, ejecutado boolean NOT NULL DEFAULT 0,

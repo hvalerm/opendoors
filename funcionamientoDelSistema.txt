@@ -87,7 +87,9 @@ contrato del menu. No fijar nombres de bases en el codigo.
   Solo los lugares visibles se incluyen en el menu y en las operaciones del
   modulo; los no visibles permanecen en Configuracion para poder mostrarlos
   nuevamente. La columna de base de datos es locales.visible (1 visible, 0
-  no visible), no un indicador de eliminacion logica.
+  no visible), no un indicador de eliminacion logica. Su valor predeterminado
+  en la base de datos es 1, por lo que un lugar nuevo es visible salvo que se
+  indique lo contrario.
 - GESTALO (Gestion de Alojamiento): tiene menu y conexion propios preparados,
   pero no tiene paginas de negocio funcionales en el repositorio actual.
 
