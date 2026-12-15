@@ -94,11 +94,15 @@
         await espera(3300);
         comprobar(reanudacion.estado.llamadas === 5 && reanudacion.estado.fallos[4] === true,
             'Debe agotarse tras cinco fallos.');
+        reanudacion.vista.dispatchEvent(new Event('pageshow'));
+        await espera(100);
+        comprobar(reanudacion.estado.llamadas === 6,
+            'pageshow debe reanudar aunque la vista no haya registrado una pausa.');
         reanudacion.iframe.style.display = 'none';
         await espera(50);
         reanudacion.iframe.style.display = '';
         await espera(150);
-        comprobar(reanudacion.estado.llamadas === 6,
+        comprobar(reanudacion.estado.llamadas === 7,
             'Al volver a la vista debe reanudar la actualización automática sin pulsar Reintentar.');
         reanudacion.iframe.remove();
 
@@ -119,11 +123,18 @@
             return crearPantalla(function () { return Promise.resolve({ ok: false, status: codigo }); });
         }));
         await espera(1800);
-        pantallas.forEach(function (item, indice) {
+        for (var indice = 0; indice < pantallas.length; indice++) {
+            var item = pantallas[indice];
             comprobar(item.estado.llamadas === 1 && item.estado.denegados[0] === [401, 403][indice]
                 && item.estado.fallos.length === 0, 'No debe reintentar errores de sesion o autorizacion.');
+            item.iframe.style.display = 'none';
+            await espera(50);
+            item.iframe.style.display = '';
+            await espera(650);
+            comprobar(item.estado.llamadas === 2 && item.estado.denegados.length === 3,
+                'Debe volver a validar la autorización cuando la vista reaparece.');
             item.iframe.remove();
-        });
+        }
         for (var vista of ['resumen', 'estado']) {
             var iframeVista = document.createElement('iframe');
             iframeVista.src = 'actualizacion_visual_vista.php?vista=' + vista;

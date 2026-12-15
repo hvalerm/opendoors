@@ -38,6 +38,17 @@
             temporizador = setTimeout(consultar, demora);
         }
 
+        function reiniciarAlRegresar() {
+            if (bloqueada) {
+                bloqueada = false;
+                estadoDenegado = null;
+            }
+            if (agotada) {
+                agotada = false;
+                intentos = 0;
+            }
+        }
+
         async function consultar() {
             temporizador = null;
             if (!activa || bloqueada || agotada || peticion) return;
@@ -93,22 +104,34 @@
                 else intentos = 0;
             } else if (ahoraVisible && !activa) {
                 activa = true;
-                if (!bloqueada && agotada) {
-                    agotada = false;
-                    intentos = 0;
-                }
+                reiniciarAlRegresar();
                 if (!bloqueada && !agotada && !peticion) programar(Math.floor(Math.random() * 501));
             }
         }
 
-        document.addEventListener('visibilitychange', actualizarVisibilidad);
+        function reanudarDesdeEvento() {
+            if (!visible()) {
+                actualizarVisibilidad();
+                return;
+            }
+            if (!activa) {
+                actualizarVisibilidad();
+                return;
+            }
+            reiniciarAlRegresar();
+            if (!bloqueada && !agotada && !peticion && temporizador === null) {
+                programar(Math.floor(Math.random() * 501));
+            }
+        }
+
+        document.addEventListener('visibilitychange', reanudarDesdeEvento);
         window.addEventListener('pagehide', function () {
             suspendida = true;
             actualizarVisibilidad();
         });
         window.addEventListener('pageshow', function () {
             suspendida = false;
-            actualizarVisibilidad();
+            reanudarDesdeEvento();
         });
         try {
             var vista = window;
