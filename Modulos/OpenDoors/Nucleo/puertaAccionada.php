@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../util/Seguridad/verificar.php';
 require_once __DIR__ . '/../../../util/Seguridad/modulos.php';
+require_once __DIR__ . '/../../../util/Configuracion/DatosWeb.php';
 require_once __DIR__ . '/../../../util/BaseDatos/db.php';
 require_once __DIR__ . '/util/db.php';
 require_once __DIR__ . '/util/aperturas.php';
@@ -20,7 +21,13 @@ if ($esHuesped) {
     $confirmacion = $_GET['confirmacion'];
     $permiso = $_SESSION['confirmacion_apertura'] ?? null;
     $autorizado = is_string($confirmacion) && is_array($permiso)
-        && $permiso['expira'] >= time()
+        && isset($permiso['expira'], $permiso['clave'], $permiso['id_local'], $permiso['id_empresa'], $permiso['id_solicitud'])
+        && is_int($permiso['expira']) && $permiso['expira'] >= time()
+        && is_string($permiso['clave'])
+        && is_int($permiso['id_local']) && $permiso['id_local'] > 0
+        && is_int($permiso['id_empresa']) && $permiso['id_empresa'] > 0
+        && is_string($permiso['id_solicitud'])
+        && preg_match('/^[a-f0-9]{64}$/D', $permiso['id_solicitud'])
         && hash_equals($permiso['clave'], $confirmacion);
     $idLocal = $autorizado ? $permiso['id_local'] : null;
     $idSolicitud = $autorizado ? ($permiso['id_solicitud'] ?? null) : null;
@@ -83,8 +90,8 @@ if (isset($_GET['estado'])) {
         echo json_encode(['error' => 'sesion']);
         exit;
     }
-    $empresaOpenDoors = $esHuesped ? null : empresaOpenDoors();
-    $empresaEstado = $esHuesped ? ($permiso['id_empresa'] ?? null) : $empresaOpenDoors['id_empresa'];
+    $idEmpresaOpenDoors = $esHuesped ? null : (int) empresaOpenDoors()['id_empresa'];
+    $empresaEstado = $esHuesped ? $permiso['id_empresa'] : $idEmpresaOpenDoors;
     if ($idLocal && is_numeric($empresaEstado) && (int) $empresaEstado > 0
         && is_string($idSolicitud) && preg_match('/^[a-f0-9]{64}$/D', $idSolicitud)) {
         try {
@@ -105,8 +112,10 @@ if (isset($_GET['estado'])) {
             error_log('No se pudo consultar el estado temporal de apertura: ' . $e->getMessage());
         }
     }
+    $local = null;
+    $estadoApertura = null;
     try {
-        $local = $idLocal ? obtenerLocal($idLocal, $esHuesped ? null : (int) $empresaOpenDoors['id_empresa']) : null;
+        $local = $idLocal ? obtenerLocal($idLocal, $idEmpresaOpenDoors) : null;
         $estadoApertura = $local ? estadoAperturaLocal($local, $idSolicitud) : null;
     } catch (PDOException | LogicException $e) {
         error_log('Error en puertaAccionada: ' . $e->getMessage());
@@ -123,16 +132,17 @@ if (isset($_GET['estado'])) {
     exit;
 }
 
+$idEmpresaOpenDoors = null;
 if (!$esHuesped) {
     requerirSesion();
-    $empresaOpenDoors = empresaOpenDoors();
+    $idEmpresaOpenDoors = (int) empresaOpenDoors()['id_empresa'];
 }
 $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $embed = isset($_GET['embed']);
 $local = null;
 $estadoApertura = null;
 try {
-    $local = $idLocal ? obtenerLocal($idLocal, $esHuesped ? null : (int) $empresaOpenDoors['id_empresa']) : null;
+    $local = $idLocal ? obtenerLocal($idLocal, $idEmpresaOpenDoors) : null;
     $estadoApertura = $local ? estadoAperturaLocal($local, $idSolicitud) : null;
     if ($local) {
         $empresa = getPDO()->prepare('SELECT telefonoContacto FROM v_emp_empresas WHERE idEmpresa = ?');
@@ -164,14 +174,14 @@ if (is_string($idSolicitud)) {
 }
 if ($esHuesped && $autorizado) {
     $urlEstado = 'puertaAccionada?estado=1&confirmacion=' . rawurlencode($confirmacion);
-} elseif (!$esHuesped) {
-    $urlEstado = urlEmpresaOpenDoors($urlEstado, (int) $empresaOpenDoors['id_empresa']);
+} elseif ($idEmpresaOpenDoors !== null) {
+    $urlEstado = urlEmpresaOpenDoors($urlEstado, $idEmpresaOpenDoors);
 }
 $urlVolver = 'Locales/localSeleccionado?id=' . (int) $idLocal . ($embed ? '&embed=1' : '');
-if (!$esHuesped) {
-    $urlVolver = urlEmpresaOpenDoors($urlVolver, (int) $empresaOpenDoors['id_empresa']);
+if ($idEmpresaOpenDoors !== null) {
+    $urlVolver = urlEmpresaOpenDoors($urlVolver, $idEmpresaOpenDoors);
 }
-$urlReintentar = $esHuesped && $autorizado && isset($permiso['token_acceso'])
+$urlReintentar = $esHuesped && $autorizado && is_string($permiso['token_acceso'] ?? null)
     ? $urlAccesoPuerta . '?token=' . rawurlencode($permiso['token_acceso'])
     : null;
 $mensajeContacto = rawurlencode(
