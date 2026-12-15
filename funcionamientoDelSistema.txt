@@ -146,12 +146,13 @@ la pestana o su iframe del mismo origen estan ocultos y vuelven a consultar
 al mostrarse. Muestran la hora de la ultima respuesta correcta, incluso si
 los datos no cambiaron. Mientras esperan indican que calculan los valores;
 una respuesta anterior a la pausa no se aplica. El ciclo espera un segundo
-tras cada respuesta correcta y admite hasta cinco intentos con pausas de
-500 ms; si fallan, muestra error y permite reintentar manualmente. Ante
-401 o 403 se detiene y muestra el motivo. Al volver a mostrar la vista o
-regresar a la página, reinicia la consulta (incluida la autorización); así
-se recupera de fallos temporales y cambios de sesión o permisos. La pausa no
-afecta las consultas de los dispositivos ni el seguimiento de aperturas.
+tras cada respuesta correcta. Tras cinco fallos muestra un aviso y sigue
+reintentando con espera creciente, hasta 15 segundos; también permite
+reintentar manualmente. Ante 401 o 403 se detiene y muestra el motivo. Al
+volver a mostrar la vista o regresar a la página, reinicia la consulta
+(incluida la autorización); así se recupera de fallos temporales y cambios
+de sesión o permisos. La pausa no afecta las consultas de los dispositivos
+ni el seguimiento de aperturas.
 Consultar los menus de ambos modulos y Orquestista.php antes de cambiar el
 contrato, las rutas o la navegacion multiempresa.
 

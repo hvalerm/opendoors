@@ -51,7 +51,7 @@
 
         async function consultar() {
             temporizador = null;
-            if (!activa || bloqueada || agotada || peticion) return;
+            if (!activa || bloqueada || peticion) return;
             var ciclo = generacion;
             var actual = new AbortController();
             peticion = actual;
@@ -80,11 +80,14 @@
                 intentos++;
                 agotada = intentos >= 5;
                 opciones.alFallar(agotada);
-                if (!agotada) programar(500);
+                var espera = intentos < 5
+                    ? 500
+                    : Math.min(1000 * (2 ** Math.min(intentos - 5, 4)), 15000);
+                programar(espera);
             } finally {
                 clearTimeout(limite);
                 if (peticion === actual) peticion = null;
-                if (ciclo !== generacion && activa && !bloqueada && !agotada && temporizador === null) {
+                if (ciclo !== generacion && activa && !bloqueada && temporizador === null) {
                     programar(Math.floor(Math.random() * 501));
                 }
             }
@@ -119,7 +122,7 @@
                 return;
             }
             reiniciarAlRegresar();
-            if (!bloqueada && !agotada && !peticion && temporizador === null) {
+            if (!bloqueada && !peticion && temporizador === null) {
                 programar(Math.floor(Math.random() * 501));
             }
         }
@@ -153,10 +156,10 @@
         else opciones.alPausar();
 
         return function reintentar() {
-            if (bloqueada || !agotada) return;
+            if (bloqueada || peticion) return;
             agotada = false;
             intentos = 0;
-            if (activa && !peticion) programar(0);
+            if (activa) programar(0);
         };
     };
 })();

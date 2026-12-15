@@ -84,11 +84,11 @@ recibir datos nuevos. Se descartan respuestas anteriores a la pausa.
 
 El ciclo permite una sola peticion pendiente, 10 segundos de espera,
 0 a 500 ms aleatorios al regresar, un segundo despues de cada respuesta
-correcta y cinco intentos totales con esperas de 500 ms ante errores
-recuperables. Al agotarlos muestra error y reintento manual; al ocultar y
-volver a mostrar la vista o regresar a la pagina inicia un nuevo ciclo,
-tambien tras una respuesta 401/403. La cadencia visible incluye la duracion
-de la peticion.
+correcta y cinco intentos rapidos con esperas de 500 ms ante errores
+recuperables. Luego muestra error y sigue reintentando con espera creciente
+hasta 15 segundos; tambien permite reintento manual. Al ocultar y volver a
+mostrar la vista o regresar a la pagina inicia un nuevo ciclo, tambien tras
+una respuesta 401/403. La cadencia visible incluye la duracion de la peticion.
 La cancelacion desde el navegador no garantiza detener trabajo ya iniciado
 en el servidor. La sesion mantiene sus reglas de inactividad existentes.
 

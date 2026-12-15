@@ -82,12 +82,13 @@
         var fallo = await crearPantalla(function () { return Promise.reject(new Error('red')); });
         await espera(3300);
         comprobar(fallo.estado.llamadas === 5 && fallo.estado.fallos.join() === 'false,false,false,false,true',
-            'Debe detenerse tras cinco intentos.');
-        await espera(700);
-        comprobar(fallo.estado.llamadas === 5, 'No debe reintentar indefinidamente.');
+            'Debe mostrar el aviso tras cinco intentos.');
+        await espera(1100);
+        comprobar(fallo.estado.llamadas === 6,
+            'Debe continuar reintentando automáticamente después de cinco fallos.');
         fallo.estado.reintentar();
         await espera(100);
-        comprobar(fallo.estado.llamadas === 6, 'El reintento manual debe iniciar un nuevo ciclo.');
+        comprobar(fallo.estado.llamadas === 7, 'El reintento manual debe iniciar un nuevo ciclo.');
         fallo.iframe.remove();
 
         var reanudacion = await crearPantalla(function () { return Promise.reject(new Error('red')); });
@@ -95,7 +96,7 @@
         comprobar(reanudacion.estado.llamadas === 5 && reanudacion.estado.fallos[4] === true,
             'Debe agotarse tras cinco fallos.');
         reanudacion.vista.dispatchEvent(new Event('pageshow'));
-        await espera(100);
+        await espera(1100);
         comprobar(reanudacion.estado.llamadas === 6,
             'pageshow debe reanudar aunque la vista no haya registrado una pausa.');
         reanudacion.iframe.style.display = 'none';
