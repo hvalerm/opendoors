@@ -143,8 +143,9 @@ inicial cargan el mismo recurso util\Interfaz\procesando.js.
 El resumen y el estado de dispositivos usan
 util\Interfaz\actualizacionVisual.js: detienen las consultas visuales cuando
 la pestana o su iframe del mismo origen estan ocultos y vuelven a consultar
-al mostrarse. Mientras esperan indican que calculan los valores; una
-respuesta anterior a la pausa no se aplica. El ciclo espera un segundo
+al mostrarse. Muestran la hora de la ultima respuesta correcta, incluso si
+los datos no cambiaron. Mientras esperan indican que calculan los valores;
+una respuesta anterior a la pausa no se aplica. El ciclo espera un segundo
 tras cada respuesta correcta y admite hasta cinco intentos con pausas de
 500 ms; si fallan, muestra error y permite reintentar manualmente. Ante
 401 o 403 se detiene y muestra el motivo. Al volver a mostrar la vista o

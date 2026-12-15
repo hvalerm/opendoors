@@ -22,14 +22,14 @@ if ($codigo === false || !preg_match('~<script>\s*(\(function \(\) \{.*?</script
 <head><meta charset="UTF-8"><title>Prueba de vista</title></head>
 <body>
 <?php if ($vista === 'resumen'): ?>
-    <p id="avisoDashboard" hidden></p><button id="reintentarDashboard" hidden>Reintentar</button>
+    <p id="avisoDashboard" hidden></p><p id="actualizacionDashboard"></p><button id="reintentarDashboard" hidden>Reintentar</button>
     <div id="resumenDashboard">
         <div class="caja"><h2>Atención</h2><div class="alerta">El dispositivo de <span data-nombre-local>Local A</span> no responde</div></div>
         <div class="tarjeta verde"><div class="n">1</div><div class="t">Dispositivos activos</div></div>
         <div class="caja"><h2>Dispositivos</h2><table><tbody><tr><td>Local A</td><td>Activo</td></tr></tbody></table></div>
     </div>
 <?php else: ?>
-    <p id="avisoEstado" hidden></p><button id="reintentarEstado" hidden>Reintentar</button>
+    <p id="avisoEstado" hidden></p><p id="actualizacionEstado"></p><button id="reintentarEstado" hidden>Reintentar</button>
     <p id="sinDispositivos" hidden>Sin dispositivos</p>
     <div class="filtros" id="filtrosEstado">
         <input data-col="1"><select data-col="5" data-exacto="1"><option value="">Todos</option><option>Activo</option></select>

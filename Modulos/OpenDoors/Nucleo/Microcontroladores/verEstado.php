@@ -113,6 +113,7 @@ if ($soloDatos) {
         <h1>Dispositivos de apertura</h1>
 
             <p class="vacio" id="avisoEstado" role="status"<?= $error ? '' : ' hidden' ?>><?= $h($error) ?></p>
+            <p class="contador" id="actualizacionEstado" role="status">Esperando la primera actualización…</p>
             <button type="button" id="reintentarEstado" hidden>Reintentar</button>
             <p class="vacio" id="sinDispositivos"<?= $unidades || $error ? ' hidden' : '' ?>>Tu empresa no tiene dispositivos de apertura registrados.</p>
             <div class="filtros" id="filtrosEstado"<?= $unidades ? '' : ' hidden' ?>>
@@ -129,7 +130,8 @@ if ($soloDatos) {
             <p class="vacio" id="sinResultados" hidden>Ninguna unidad de control coincide con los filtros.</p>
     </section>
 
-    <script src="<?= $h(URL_BASE . '/util/Interfaz/actualizacionVisual.js') ?>"></script>
+    <script src="<?= $h(URL_BASE . '/util/Interfaz/actualizacionVisual.js?v='
+        . filemtime(__DIR__ . '/../../../../util/Interfaz/actualizacionVisual.js')) ?>"></script>
     <script>
         (function () {
             var tarjetas = document.getElementById('tarjetasEstado');
@@ -139,6 +141,7 @@ if ($soloDatos) {
             var sinDispositivos = document.getElementById('sinDispositivos');
             var filtros = document.getElementById('filtrosEstado');
             var aviso = document.getElementById('avisoEstado');
+            var actualizacion = document.getElementById('actualizacionEstado');
             var boton = document.getElementById('reintentarEstado');
             var url = new URL(window.location.href);
             url.searchParams.set('datos', '1');
@@ -201,6 +204,7 @@ if ($soloDatos) {
             var reintentar = iniciarActualizacionVisual({
                 url: url,
                 alPausar: function () {
+                    actualizacion.textContent = 'Actualización pausada mientras la vista está oculta.';
                     calculando = true;
                     sinDatos = false;
                     tarjetas.querySelectorAll('.tarjeta').forEach(function (tarjeta) {
@@ -215,6 +219,7 @@ if ($soloDatos) {
                 },
                 alRecibir: function (datos) {
                     if (typeof datos?.tarjetas !== 'string') throw new Error('Respuesta inesperada');
+                    actualizacion.textContent = 'Última actualización: ' + new Date().toLocaleTimeString();
                     var html = datos.tarjetas;
                     var cambio = html !== ultimoHtml || !aviso.hidden || calculando;
                     if (html !== ultimoHtml) {
@@ -228,6 +233,7 @@ if ($soloDatos) {
                     if (cambio) filtrar();
                 },
                 alDenegar: function (estado) {
+                    actualizacion.textContent = 'Actualización detenida por falta de autorización.';
                     if (calculando) {
                         sinDatos = true;
                         tarjetas.querySelectorAll('dd[data-calculando]').forEach(function (elemento) {
@@ -242,6 +248,9 @@ if ($soloDatos) {
                     filtrar();
                 },
                 alFallar: function (agotada) {
+                    actualizacion.textContent = agotada
+                        ? 'Actualización detenida; usa Reintentar para continuar.'
+                        : 'No se recibió la actualización; reintentando…';
                     if (agotada && calculando) {
                         sinDatos = true;
                         tarjetas.querySelectorAll('dd[data-calculando]').forEach(function (elemento) {

@@ -163,6 +163,13 @@
             comprobar(iframeVista.contentWindow.llamadas === 1
                 && doc.body.textContent.includes(vista === 'resumen' ? '2' : 'Inactivo'),
                 'La vista debe mostrar los nuevos datos al regresar.');
+            var actualizacionId = vista === 'resumen' ? 'actualizacionDashboard' : 'actualizacionEstado';
+            var ultimaActualizacion = doc.getElementById(actualizacionId).textContent;
+            await espera(1200);
+            comprobar(iframeVista.contentWindow.llamadas === 2
+                && doc.getElementById(actualizacionId).textContent.startsWith('Última actualización:')
+                && doc.getElementById(actualizacionId).textContent !== ultimaActualizacion,
+                'La vista ' + vista + ' debe continuar actualizándose mientras permanece abierta.');
             iframeVista.remove();
 
             var iframeAgotada = document.createElement('iframe');
@@ -181,6 +188,9 @@
                 && iframeAgotada.contentDocument.body.textContent.includes(vista === 'resumen' ? '2' : 'Inactivo')
                 && iframeAgotada.contentDocument.querySelector('button').hidden,
                 'La vista ' + vista + ' debe reanudar y actualizarse tras agotarse.');
+            await espera(1200);
+            comprobar(iframeAgotada.contentWindow.llamadas === 7,
+                'La vista ' + vista + ' debe mantener el ciclo después de reanudar.');
             iframeAgotada.remove();
         }
         resultado.textContent = 'OK';

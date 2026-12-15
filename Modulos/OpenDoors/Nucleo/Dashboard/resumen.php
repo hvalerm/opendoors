@@ -226,6 +226,7 @@ if (!$soloResumen):
         <h1>Resumen</h1>
         <p class="sub">Lo más importante de tu negocio, de un vistazo.</p>
         <p class="alerta" id="avisoDashboard" role="status" hidden></p>
+        <p class="sub" id="actualizacionDashboard" role="status">Esperando la primera actualización…</p>
         <button type="button" id="reintentarDashboard" hidden>Reintentar</button>
         <div id="resumenDashboard">
 <?php endif; ob_start(); ?>
@@ -318,11 +319,13 @@ if (!$soloResumen):
         ?>
         </div>
     </section>
-    <script src="<?= $h(URL_BASE . '/util/Interfaz/actualizacionVisual.js') ?>"></script>
+    <script src="<?= $h(URL_BASE . '/util/Interfaz/actualizacionVisual.js?v='
+        . filemtime(__DIR__ . '/../../../../util/Interfaz/actualizacionVisual.js')) ?>"></script>
     <script>
         (function () {
             var contenedor = document.getElementById('resumenDashboard');
             var aviso = document.getElementById('avisoDashboard');
+            var actualizacion = document.getElementById('actualizacionDashboard');
             var url = new URL(window.location.href);
             url.searchParams.set('datos', 'resumen');
             url.hash = '';
@@ -338,6 +341,7 @@ if (!$soloResumen):
             var reintentar = iniciarActualizacionVisual({
                 url: url,
                 alPausar: function () {
+                    actualizacion.textContent = 'Actualización pausada mientras la vista está oculta.';
                     contenedor.querySelectorAll('.tarjeta').forEach(function (elemento) {
                         elemento.dataset.calculando = '';
                     });
@@ -359,6 +363,7 @@ if (!$soloResumen):
                 },
                 alRecibir: function (datos) {
                     if (typeof datos?.resumen !== 'string') throw new Error('Respuesta inesperada');
+                    actualizacion.textContent = 'Última actualización: ' + new Date().toLocaleTimeString();
                     if (ultimoHtml !== datos.resumen) {
                         contenedor.innerHTML = datos.resumen;
                         ultimoHtml = datos.resumen;
@@ -367,6 +372,7 @@ if (!$soloResumen):
                     boton.hidden = true;
                 },
                 alDenegar: function (estado) {
+                    actualizacion.textContent = 'Actualización detenida por falta de autorización.';
                     marcarNoDisponible();
                     aviso.textContent = estado === 401
                         ? 'Tu sesión ha expirado. Vuelve a iniciar sesión para actualizar el resumen.'
@@ -375,6 +381,9 @@ if (!$soloResumen):
                     boton.hidden = true;
                 },
                 alFallar: function (agotada) {
+                    actualizacion.textContent = agotada
+                        ? 'Actualización detenida; usa Reintentar para continuar.'
+                        : 'No se recibió la actualización; reintentando…';
                     if (agotada) marcarNoDisponible();
                     aviso.textContent = agotada ? 'No se pudo actualizar el resumen.' : 'No se pudo actualizar el resumen. Reintentando…';
                     aviso.hidden = false;
