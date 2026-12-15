@@ -153,6 +153,9 @@ volver a mostrar la vista o regresar a la página, reinicia la consulta
 (incluida la autorización); así se recupera de fallos temporales y cambios
 de sesión o permisos. La pausa no afecta las consultas de los dispositivos
 ni el seguimiento de aperturas.
+En Docker/Render, util permanece bloqueado por Apache, excepto los archivos
+publicos util\Interfaz\actualizacionVisual.js y procesando.js. Ambos deben
+responder HTTP 200 para que las actualizaciones y avisos funcionen.
 Consultar los menus de ambos modulos y Orquestista.php antes de cambiar el
 contrato, las rutas o la navegacion multiempresa.
 

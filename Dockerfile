@@ -12,6 +12,7 @@ COPY --from=dependencias /app/vendor /var/www/html/vendor
 RUN a2enmod headers rewrite \
  && printf 'ServerTokens Prod\nServerSignature Off\nTraceEnable Off\n' > /etc/apache2/conf-available/seguridad.conf \
  && printf '<DirectoryMatch "/\\.git">\n    Require all denied\n</DirectoryMatch>\n<Directory /var/www/html/util>\n    Require all denied\n</Directory>\n<FilesMatch "\\.(sql|cs|md|pem|env|ini|log|bak)$">\n    Require all denied\n</FilesMatch>\nOptions -Indexes\n' >> /etc/apache2/conf-available/seguridad.conf \
+ && printf '<Directory /var/www/html/util/Interfaz>\n    <FilesMatch "^(actualizacionVisual|procesando)\\.js$">\n        Require all granted\n    </FilesMatch>\n</Directory>\n' >> /etc/apache2/conf-available/seguridad.conf \
  && printf '<Directory /var/www/html>\n    Options +FollowSymLinks -MultiViews\n    AllowOverrideList RewriteEngine RewriteRule\n</Directory>\n' >> /etc/apache2/conf-available/seguridad.conf \
  && a2enconf seguridad \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
