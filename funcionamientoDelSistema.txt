@@ -243,7 +243,9 @@ la apertura y se informa el motivo.
 Al crear un acceso para un local sin alguna coordenada se exige confirmar que
 el huesped podra abrir desde cualquier ubicacion y que la empresa no se
 responsabiliza por aperturas fuera del local; se ofrece contacto a soporte
-por WhatsApp para configurar las coordenadas.
+por WhatsApp para configurar las coordenadas. En el formulario de creacion se
+muestra encima del boton Crear acceso cada coordenada configurada; los valores
+nulos se omiten.
 La geolocalizacion requiere HTTPS (o localhost) y permiso del usuario. La
 precision es una estimacion: un margen grande amplia el area admitida y los
 datos del navegador se pueden manipular; no prueban la presencia fisica.

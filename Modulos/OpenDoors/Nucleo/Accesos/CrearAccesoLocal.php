@@ -198,6 +198,16 @@ $urlSoporte = $telefonoSoporte !== null
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
+                    <?php if ($local['latitud'] !== null || $local['longitud'] !== null): ?>
+                        <dl>
+                            <?php if ($local['latitud'] !== null): ?>
+                                <dt>Latitud</dt><dd><?= $h($local['latitud']) ?></dd>
+                            <?php endif; ?>
+                            <?php if ($local['longitud'] !== null): ?>
+                                <dt>Longitud</dt><dd><?= $h($local['longitud']) ?></dd>
+                            <?php endif; ?>
+                        </dl>
+                    <?php endif; ?>
                     <div class="acciones">
                         <button type="submit" class="btn">Crear acceso</button>
                         <a class="btn enlace" href="<?= $h($urlVolver) ?>">Cancelar</a>

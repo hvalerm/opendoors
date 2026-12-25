@@ -1708,18 +1708,24 @@ PHP);
     $response = $request(['id' => '3'], $crearAcceso);
     comprobarStartup($response['status'] === 200
         && str_contains($response['body'], 'name="acepta_sin_ubicacion" value="1"')
+        && str_contains($response['body'], '<dt>Latitud</dt><dd>-12.1234567</dd>')
+        && !str_contains($response['body'], '<dt>Longitud</dt>')
         && str_contains($response['body'], 'required')
         && str_contains($response['body'], 'href="https://wa.me/51987654321?text=')
         && str_contains($response['body'], 'desde cualquier ubicación'),
-        'Un local sin longitud debe exigir consentimiento e incluir el enlace de soporte.');
+        'Un local sin longitud debe exigir consentimiento, mostrar solo la latitud e incluir el enlace de soporte.');
     $pdo->exec("UPDATE locales SET latitud = NULL, longitud = '-77.1234567' WHERE idLocal = 3");
     $soloLatitudNula = $request(['id' => '3'], $crearAcceso);
-    comprobarStartup(str_contains($soloLatitudNula['body'], 'name="acepta_sin_ubicacion" value="1"'),
-        'Un local sin latitud también debe exigir consentimiento.');
+    comprobarStartup(str_contains($soloLatitudNula['body'], 'name="acepta_sin_ubicacion" value="1"')
+        && !str_contains($soloLatitudNula['body'], '<dt>Latitud</dt>')
+        && str_contains($soloLatitudNula['body'], '<dt>Longitud</dt><dd>-77.1234567</dd>'),
+        'Un local sin latitud debe exigir consentimiento y mostrar solo la longitud.');
     $pdo->exec("UPDATE locales SET latitud = '-12.1234567', longitud = '-77.1234567' WHERE idLocal = 3");
     $coordenadasCompletas = $request(['id' => '3'], $crearAcceso);
-    comprobarStartup(!str_contains($coordenadasCompletas['body'], 'name="acepta_sin_ubicacion"'),
-        'No debe exigir consentimiento cuando ambas coordenadas están definidas.');
+    comprobarStartup(!str_contains($coordenadasCompletas['body'], 'name="acepta_sin_ubicacion"')
+        && str_contains($coordenadasCompletas['body'], '<dt>Latitud</dt><dd>-12.1234567</dd>')
+        && str_contains($coordenadasCompletas['body'], '<dt>Longitud</dt><dd>-77.1234567</dd>'),
+        'Debe mostrar ambas coordenadas sin exigir consentimiento cuando están definidas.');
     $pdo->exec("UPDATE locales SET latitud = NULL, longitud = '-77.1234567' WHERE idLocal = 3");
     $accesosAntesSinConsentimiento = (int) $pdo->query('SELECT COUNT(*) FROM accesos WHERE idEmpresa = 3')->fetchColumn();
     $sinConsentimiento = $request(['id' => '3'], $crearAcceso, post: [
